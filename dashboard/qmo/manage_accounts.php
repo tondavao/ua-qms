@@ -76,9 +76,21 @@ if (isset($_GET['action']) || isset($_POST['action'])) {
         if ($name === "" || $email === "" || ($role !== 'QMO Admin' && !$office_id)) {
             response(false, "Name, email, and unit are required.");
         }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            response(false, "Please enter a valid email address.");
+        }
 
-        if (strlen($password) < 6) {
-            response(false, "Password must be at least 6 characters.");
+        $dup = $conn->prepare("SELECT user_id FROM users WHERE email = ? LIMIT 1");
+        $dup->bind_param("s", $email);
+        $dup->execute();
+        if ($dup->get_result()->num_rows > 0) {
+            $dup->close();
+            response(false, "An account with this email address already exists.");
+        }
+        $dup->close();
+
+        if (strlen($password) < 8) {
+            response(false, "Password must be at least 8 characters.");
         }
 
         if ($password !== $confirm) {
@@ -92,7 +104,7 @@ if (isset($_GET['action']) || isset($_POST['action'])) {
         if ($stmt->execute()) {
             response(true, "Account created successfully.");
         }
-        response(false, $conn->error);
+        response(false, "Unable to create account. Please check your input.");
     }
 
     if ($action === "edit") {
@@ -107,12 +119,24 @@ if (isset($_GET['action']) || isset($_POST['action'])) {
         if (!$id || $name === "" || $email === "" || ($role !== 'QMO Admin' && !$office_id)) {
             response(false, "User, name, email, and unit are required.");
         }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            response(false, "Please enter a valid email address.");
+        }
+
+        $dup = $conn->prepare("SELECT user_id FROM users WHERE email = ? AND user_id != ? LIMIT 1");
+        $dup->bind_param("si", $email, $id);
+        $dup->execute();
+        if ($dup->get_result()->num_rows > 0) {
+            $dup->close();
+            response(false, "Email address is already in use by another account.");
+        }
+        $dup->close();
 
         $office_id_val = ($office_id > 0) ? $office_id : null;
 
         if ($password !== "") {
-            if (strlen($password) < 6) {
-                response(false, "Password must be at least 6 characters.");
+            if (strlen($password) < 8) {
+                response(false, "Password must be at least 8 characters.");
             }
             if ($password !== $confirm) {
                 response(false, "Passwords do not match.");
@@ -128,25 +152,34 @@ if (isset($_GET['action']) || isset($_POST['action'])) {
         if ($stmt->execute()) {
             response(true, "Account updated successfully.");
         }
-        response(false, $conn->error);
+        response(false, "Unable to update account. Please check your input.");
     }
 
     if ($action === "toggleStatus") {
         $id = (int)($_POST["id"] ?? 0);
         if (!$id) response(false, "Missing user ID.");
-        $conn->query("UPDATE users SET status = IF(status='Active','Suspended','Active') WHERE user_id = $id");
+        if ($id === (int)($_SESSION['user_id'] ?? 0)) {
+            response(false, "You cannot suspend your own currently signed-in account.");
+        }
+        $stmt = $conn->prepare("UPDATE users SET status = IF(status='Active','Suspended','Active') WHERE user_id = ?");
+        $stmt->bind_param("i", $id);
+        $stmt->execute();
+        $stmt->close();
         response(true, "Status updated");
     }
 
     if ($action === "delete") {
         $id = (int)($_POST["id"] ?? 0);
         if (!$id) response(false, "Missing user ID.");
+        if ($id === (int)($_SESSION['user_id'] ?? 0)) {
+            response(false, "You cannot delete your own currently signed-in account.");
+        }
         $stmt = $conn->prepare("DELETE FROM users WHERE user_id = ?");
         $stmt->bind_param("i", $id);
         if ($stmt->execute()) {
             response(true, "User deleted");
         }
-        response(false, $conn->error);
+        response(false, "Unable to delete this account.");
     }
 
     response(false, "Invalid action");
@@ -231,10 +264,10 @@ if (isset($_GET['action']) || isset($_POST['action'])) {
                         <thead class="bg-gray-50 border-b border-gray-200">
                             <tr>
                                 <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">User</th>
-                                <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Role</th>
-                                <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Unit / Department</th>
-                                <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
-                                <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right">Actions</th>
+                                <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap">Role</th>
+                                <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Unit / Department</th>
+                                <th class="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+                                <th class="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right whitespace-nowrap w-[1%]">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="userTableBody" class="divide-y divide-gray-100">
@@ -280,7 +313,7 @@ if (isset($_GET['action']) || isset($_POST['action'])) {
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
                                 <div class="relative">
-                                    <input type="password" name="password" id="userPassword" placeholder="Min 6 characters" class="w-full pl-4 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-ua-maroon outline-none text-sm">
+                                    <input type="password" name="password" id="userPassword" minlength="8" oninput="updateAccountPasswordStrength()" placeholder="Min 8 characters" class="w-full pl-4 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-ua-maroon outline-none text-sm">
                                     <button type="button" onclick="togglePasswordVisibility('userPassword', 'eyeIcon1')" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none">
                                         <i class="fas fa-eye text-sm" id="eyeIcon1"></i>
                                     </button>
@@ -289,15 +322,25 @@ if (isset($_GET['action']) || isset($_POST['action'])) {
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Confirm Password</label>
                                 <div class="relative">
-                                    <input type="password" name="confirm_password" id="userConfirmPassword" placeholder="Confirm password" class="w-full pl-4 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-ua-maroon outline-none text-sm">
+                                    <input type="password" name="confirm_password" id="userConfirmPassword" minlength="8" placeholder="Confirm password" class="w-full pl-4 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-ua-maroon outline-none text-sm">
                                     <button type="button" onclick="togglePasswordVisibility('userConfirmPassword', 'eyeIcon2')" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none">
                                         <i class="fas fa-eye text-sm" id="eyeIcon2"></i>
                                     </button>
                                 </div>
                             </div>
                         </div>
+                        <div id="account-password-strength-wrap" class="hidden space-y-1">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="text-gray-500 font-medium">Password Strength:</span>
+                                <span id="account-password-strength-label" class="font-bold">Weak</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                <div id="account-password-strength-bar" class="h-full rounded-full transition-all duration-200" style="width: 0%;"></div>
+                            </div>
+                            <p id="account-password-strength-hint" class="text-[11px] text-gray-500"></p>
+                        </div>
                         <div id="passwordNotice" class="bg-gray-50 border border-gray-200 rounded-lg p-3 text-xs text-gray-600">
-                            Please specify a password for the new account.
+                            Please specify a password for the new account (minimum 8 characters).
                         </div>
                         <button type="submit" class="w-full bg-ua-maroon text-white py-3 rounded-lg font-bold hover:bg-red-900 transition">
                             Save Account
@@ -355,38 +398,38 @@ if (isset($_GET['action']) || isset($_POST['action'])) {
 
         tbody.innerHTML = filtered.map(user => `
             <tr class="hover:bg-gray-50 transition-colors">
-                <td class="px-5 py-4">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 font-bold overflow-hidden">
+                <td class="px-5 py-3.5">
+                    <div class="flex items-center gap-3 min-w-[200px]">
+                        <div class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 font-bold overflow-hidden flex-shrink-0">
                             ${user.profile_photo ? `<img src="${escapeHtml(user.profile_photo)}" class="w-full h-full object-cover" />` : escapeHtml(user.name || 'U').charAt(0)}
                         </div>
-                        <div>
-                            <p class="font-medium text-gray-900">${escapeHtml(user.name)}</p>
-                            <p class="text-xs text-gray-500">${escapeHtml(user.email)}</p>
+                        <div class="min-w-0">
+                            <p class="font-medium text-gray-900 leading-snug">${escapeHtml(user.name)}</p>
+                            <p class="text-xs text-gray-500 truncate">${escapeHtml(user.email)}</p>
                         </div>
                     </div>
                 </td>
-                <td class="px-5 py-4 text-sm font-medium text-gray-700">${escapeHtml(user.role)}</td>
-                <td class="px-5 py-4 text-sm text-gray-700">${escapeHtml(user.unit || 'Unassigned')}</td>
-                <td class="px-5 py-4">
-                    <div class="flex flex-wrap items-center gap-1.5">
+                <td class="px-4 py-3.5 text-sm font-medium text-gray-700 whitespace-nowrap">${escapeHtml(user.role)}</td>
+                <td class="px-4 py-3.5 text-sm text-gray-700 max-w-[260px]">${escapeHtml(user.unit || 'Unassigned')}</td>
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                    <div class="inline-flex items-center gap-1.5">
                         <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${user.status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">${escapeHtml(user.status)}</span>
                         ${Number(user.mfa_enabled) === 1 ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" title="MFA Enabled (${user.mfa_method === 'email' ? 'Email OTP' : 'Authenticator App'})"><i class="fas fa-shield-alt text-[10px]"></i> MFA</span>` : ''}
                     </div>
                 </td>
-                <td class="px-5 py-4 text-right">
-                    <div class="inline-flex flex-wrap justify-end items-center gap-2">
-                        <button onclick="openAccountModal(${Number(user.id)})" class="inline-flex items-center gap-1 bg-red-50 text-[#800000] border border-red-200 hover:bg-[#800000] hover:text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition shadow-sm">
-                            <i class="fas fa-edit"></i> Edit
-                        </button>
+                <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                    <div class="inline-flex flex-nowrap justify-end items-center gap-1.5">
                         ${Number(user.mfa_enabled) === 1 ? `
-                        <button onclick="resetUserMfa(${Number(user.id)})" class="inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-600 hover:text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition shadow-sm" title="Disable MFA and clear trusted devices for recovery">
+                        <button onclick="resetUserMfa(${Number(user.id)})" class="inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-600 hover:text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition shadow-sm whitespace-nowrap" title="Disable MFA and clear trusted devices for recovery">
                             <i class="fas fa-shield-alt"></i> Reset MFA
                         </button>` : ''}
-                        <button onclick="toggleStatus(${Number(user.id)})" class="inline-flex items-center gap-1 bg-red-50 text-[#800000] border border-red-200 hover:bg-[#800000] hover:text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition shadow-sm">
+                        <button onclick="openAccountModal(${Number(user.id)})" class="inline-flex items-center gap-1 bg-red-50 text-[#800000] border border-red-200 hover:bg-[#800000] hover:text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition shadow-sm whitespace-nowrap">
+                            <i class="fas fa-edit"></i> Edit
+                        </button>
+                        <button onclick="toggleStatus(${Number(user.id)})" class="inline-flex items-center gap-1 bg-red-50 text-[#800000] border border-red-200 hover:bg-[#800000] hover:text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition shadow-sm whitespace-nowrap">
                             <i class="fas ${user.status === 'Active' ? 'fa-ban' : 'fa-check-circle'}"></i> ${user.status === 'Active' ? 'Suspend' : 'Activate'}
                         </button>
-                        <button onclick="deleteUser(${Number(user.id)})" class="inline-flex items-center gap-1 bg-red-50 text-[#800000] border border-red-200 hover:bg-[#800000] hover:text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition shadow-sm">
+                        <button onclick="deleteUser(${Number(user.id)})" class="inline-flex items-center gap-1 bg-red-50 text-[#800000] border border-red-200 hover:bg-[#800000] hover:text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition shadow-sm whitespace-nowrap">
                             <i class="fas fa-trash-alt"></i> Delete
                         </button>
                     </div>
@@ -422,13 +465,13 @@ if (isset($_GET['action']) || isset($_POST['action'])) {
             confirmInput.value = '';
             passInput.required = false;
             confirmInput.required = false;
-            document.getElementById('passwordNotice').textContent = "Leave blank to keep the current password. Enter a new password to change it.";
+            document.getElementById('passwordNotice').textContent = "Leave blank to keep the current password. Enter a new password (minimum 8 characters) to change it.";
         } else {
             passInput.value = 'password';
             confirmInput.value = 'password';
             passInput.required = true;
             confirmInput.required = true;
-            document.getElementById('passwordNotice').textContent = "Default password is set to 'password'. Modify if needed (minimum 6 characters).";
+            document.getElementById('passwordNotice').textContent = "Default password is set to 'password'. Modify if needed (minimum 8 characters).";
         }
         
         passInput.type = 'password';
@@ -443,7 +486,45 @@ if (isset($_GET['action']) || isset($_POST['action'])) {
             eye2.className = 'fas fa-eye text-sm';
         }
         
+        updateAccountPasswordStrength();
         openModal('accountModal');
+    }
+
+    function updateAccountPasswordStrength() {
+        const input = document.getElementById('userPassword');
+        const wrap = document.getElementById('account-password-strength-wrap');
+        const label = document.getElementById('account-password-strength-label');
+        const bar = document.getElementById('account-password-strength-bar');
+        const hint = document.getElementById('account-password-strength-hint');
+        if (!input || !wrap || !label || !bar || !hint) return;
+
+        const evalFn = typeof window.evaluatePasswordStrength === 'function'
+            ? window.evaluatePasswordStrength
+            : function(password) {
+                const pwd = String(password || '');
+                if (!pwd) return null;
+                const variety = [/[a-z]/.test(pwd), /[A-Z]/.test(pwd), /\d/.test(pwd), /[^A-Za-z0-9]/.test(pwd)].filter(Boolean).length;
+                const isStrong = pwd.length >= 8 && (variety >= 3 || (pwd.length >= 12 && variety >= 2));
+                if (pwd.length < 8) {
+                    return { isStrong: false, label: 'Weak', barWidth: '30%', barClass: 'bg-red-500', labelClass: 'text-red-600', hint: `At least 8 characters required (${8 - pwd.length} more needed).` };
+                }
+                if (!isStrong) {
+                    return { isStrong: false, label: 'Weak', barWidth: '55%', barClass: 'bg-amber-500', labelClass: 'text-amber-600', hint: 'Add uppercase letters, numbers, or symbols to make it Strong.' };
+                }
+                return { isStrong: true, label: 'Strong', barWidth: '100%', barClass: 'bg-emerald-500', labelClass: 'text-emerald-600', hint: 'Strong password — meets length and complexity requirements.' };
+            };
+
+        const res = evalFn(input.value);
+        if (!res) {
+            wrap.classList.add('hidden');
+            return;
+        }
+        wrap.classList.remove('hidden');
+        label.textContent = res.label;
+        label.className = 'font-bold ' + res.labelClass;
+        bar.style.width = res.barWidth;
+        bar.className = 'h-full rounded-full transition-all duration-200 ' + res.barClass;
+        hint.textContent = res.hint;
     }
 
     function togglePasswordVisibility(inputId, eyeIconId) {
@@ -469,8 +550,8 @@ if (isset($_GET['action']) || isset($_POST['action'])) {
         const action = document.getElementById('formAction').value;
         
         if (action === 'add' || pass !== '') {
-            if (pass.length < 6) {
-                alert("Password must be at least 6 characters!");
+            if (pass.length < 8) {
+                alert("Password must be at least 8 characters!");
                 return;
             }
             if (pass !== conf) {
@@ -579,6 +660,7 @@ if (isset($_GET['action']) || isset($_POST['action'])) {
     window.openModal = openModal;
     window.closeModal = closeModal;
     window.togglePasswordVisibility = togglePasswordVisibility;
+    window.updateAccountPasswordStrength = updateAccountPasswordStrength;
     window.syncOfficeRequirement = syncOfficeRequirement;
     window.renderTable = renderTable;
 

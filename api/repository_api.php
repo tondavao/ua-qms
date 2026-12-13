@@ -19,6 +19,9 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'QMO Admin') {
 
 $action = $_GET['action'] ?? '';
 $user_id = $_SESSION['user_id'];
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 
 // Read JSON input for POST requests
 $input = json_decode(file_get_contents('php://input'), true) ?? [];

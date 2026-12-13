@@ -30,6 +30,10 @@ if (!$office_id && $role !== 'QMO Admin') {
         $stmt_u->close();
     }
 }
+// Release PHP session file lock early so concurrent page polling never blocks document saves
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 
 function fetchAuthorizedDocument($conn, $doc_id, $role, $office_id) {
     $sql = "SELECT d.*, dt.doc_code, dt.description AS doc_type_desc, o.office_name, o.office_code,
@@ -174,15 +178,21 @@ switch ($action) {
             echo json_encode(['success' => false, 'error' => 'Only QMO Reviewers can save document edits.']);
             exit();
         }
-        $input = json_decode(file_get_contents('php://input'), true);
+        $raw_body = file_get_contents('php://input');
+        $input = json_decode($raw_body, true);
+        if (!is_array($input)) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Invalid or empty save request payload.']);
+            exit();
+        }
         $doc_id = (int)($input['document_id'] ?? 0);
-        $edited_html = isset($input['edited_html']) ? (string)$input['edited_html'] : null;
+        $edited_html = isset($input['edited_html']) && $input['edited_html'] !== null ? (string)$input['edited_html'] : null;
         $annotations_json = isset($input['annotations_json'])
             ? (is_string($input['annotations_json']) ? $input['annotations_json'] : json_encode($input['annotations_json']))
             : null;
-        $editor_mode = (string)($input['editor_mode'] ?? 'rich_text');
+        $editor_mode = (string)($input['editor_mode'] ?? 'visual');
         if (!in_array($editor_mode, ['rich_text', 'visual', 'hybrid'], true)) {
-            $editor_mode = 'rich_text';
+            $editor_mode = 'visual';
         }
 
         if (!$doc_id) {
@@ -190,10 +200,38 @@ switch ($action) {
             exit();
         }
 
-        // Basic script sanitization on saved HTML
+        // Auto-cleanup: if all visual markups, notes, and edited HTML are empty, remove the annotation row cleanly
+        $parsed_ann = $annotations_json ? json_decode($annotations_json, true) : null;
+        $has_visual = is_array($parsed_ann) && !empty($parsed_ann['visualItems']);
+        $has_comments = is_array($parsed_ann) && !empty($parsed_ann['comments']);
+        $has_html = $edited_html !== null && trim($edited_html) !== '';
+
+        if (!$has_visual && !$has_comments && !$has_html) {
+            $del_stmt = $conn->prepare("DELETE FROM document_annotations WHERE document_id = ?");
+            if ($del_stmt) {
+                $del_stmt->bind_param("i", $doc_id);
+                $del_stmt->execute();
+                $del_stmt->close();
+            }
+            echo json_encode([
+                'success' => true,
+                'cleared' => true,
+                'message' => 'All annotations cleared.',
+                'updated_at' => date('Y-m-d H:i:s')
+            ]);
+            break;
+        }
+
+        // Basic script sanitization on saved HTML (guarded against PCRE backtrack limit returning null on large HTML)
         if ($edited_html !== null) {
-            $edited_html = preg_replace('#<script\b[^>]*>.*?</script>#is', '', $edited_html);
-            $edited_html = preg_replace('/\son\w+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $edited_html);
+            $cleaned = @preg_replace('#<script\b[^>]*>.*?</script>#is', '', $edited_html);
+            if ($cleaned !== null) {
+                $edited_html = $cleaned;
+            }
+            $cleaned = @preg_replace('/\son[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $edited_html);
+            if ($cleaned !== null) {
+                $edited_html = $cleaned;
+            }
         }
 
         $stmt = $conn->prepare("
@@ -209,17 +247,36 @@ switch ($action) {
         $stmt->bind_param("isssi", $doc_id, $edited_html, $annotations_json, $editor_mode, $user_id);
         if ($stmt->execute()) {
             $stmt->close();
-            $ip = $_SERVER['REMOTE_ADDR'] ?? 'Unknown';
-            $log_stmt = $conn->prepare("INSERT INTO system_logs (user_id, action, details, ip_address) VALUES (?, 'Annotated Document', ?, ?)");
-            if ($log_stmt) {
-                $details = "Saved highlights/edits for document ID $doc_id ($editor_mode)";
-                $log_stmt->bind_param("iss", $user_id, $details, $ip);
-                $log_stmt->execute();
-                $log_stmt->close();
+            // Throttle audit log entries during Auto-Save (max 1 entry per user+document every 5 minutes)
+            $details = "Saved annotations for document ID $doc_id ($editor_mode)";
+            $should_log = true;
+            $chk_log = $conn->prepare("
+                SELECT log_id FROM system_logs
+                WHERE user_id = ? AND action = 'Annotated Document' AND details = ?
+                  AND created_at >= DATE_SUB(NOW(), INTERVAL 5 MINUTE)
+                LIMIT 1
+            ");
+            if ($chk_log) {
+                $chk_log->bind_param("is", $user_id, $details);
+                $chk_log->execute();
+                if ($chk_log->get_result()->num_rows > 0) {
+                    $should_log = false;
+                }
+                $chk_log->close();
+            }
+            if ($should_log) {
+                $ip = $_SERVER['REMOTE_ADDR'] ?? 'Unknown';
+                $log_stmt = $conn->prepare("INSERT INTO system_logs (user_id, action, details, ip_address) VALUES (?, 'Annotated Document', ?, ?)");
+                if ($log_stmt) {
+                    $log_stmt->bind_param("iss", $user_id, $details, $ip);
+                    $log_stmt->execute();
+                    $log_stmt->close();
+                }
             }
             echo json_encode([
                 'success' => true,
-                'message' => 'Document highlights and edits saved successfully.',
+                'cleared' => false,
+                'message' => 'Document annotations saved successfully.',
                 'updated_at' => date('Y-m-d H:i:s')
             ]);
         } else {

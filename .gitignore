@@ -9,6 +9,7 @@ vendor
 tmp
 uploads/*
 !uploads/.gitkeep
+!uploads/.htaccess
 !uploads/**/.gitkeep
 *.log
 debug_log.txt

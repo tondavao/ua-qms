@@ -35,28 +35,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $full_name = trim($input['full_name'] ?? '');
     $email = trim($input['email'] ?? '');
-    $current_password = $input['current_password'] ?? '';
     $new_password = $input['new_password'] ?? '';
     $confirm_password = $input['confirm_password'] ?? '';
 
-    if (empty($full_name) || empty($email) || empty($current_password)) {
-        echo json_encode(["success" => false, "message" => "Full name, email, and current password are required."]);
+    if (empty($full_name) || empty($email)) {
+        echo json_encode(["success" => false, "message" => "Full name and email address are required."]);
+        exit;
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        echo json_encode(["success" => false, "message" => "Please enter a valid email address."]);
         exit;
     }
 
-    // Verify current password first
-    $stmt = $conn->prepare("SELECT password FROM users WHERE user_id = ?");
+    // Verify authenticated user exists
+    $stmt = $conn->prepare("SELECT user_id FROM users WHERE user_id = ?");
     $stmt->bind_param("i", $user_id);
     $stmt->execute();
     $result = $stmt->get_result();
     if ($result->num_rows !== 1) {
         echo json_encode(["success" => false, "message" => "User not found."]);
-        exit;
-    }
-
-    $user = $result->fetch_assoc();
-    if (!password_verify($current_password, $user['password'])) {
-        echo json_encode(["success" => false, "message" => "Incorrect current password."]);
         exit;
     }
 
@@ -78,8 +75,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             echo json_encode(["success" => false, "message" => "New passwords do not match."]);
             exit;
         }
-        if (strlen($new_password) < 6) {
-            echo json_encode(["success" => false, "message" => "New password must be at least 6 characters long."]);
+        if (strlen($new_password) < 8) {
+            echo json_encode(["success" => false, "message" => "New password must be at least 8 characters long."]);
             exit;
         }
         $hashed_password = password_hash($new_password, PASSWORD_DEFAULT);
@@ -91,20 +88,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_FILES['profile_photo']) && $_FILES['profile_photo']['error'] === UPLOAD_ERR_OK) {
         $file_tmp = $_FILES['profile_photo']['tmp_name'];
         $file_name = $_FILES['profile_photo']['name'];
+        $file_size = (int)($_FILES['profile_photo']['size'] ?? 0);
         $file_ext = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
         
         $allowed_exts = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-        if (in_array($file_ext, $allowed_exts, true)) {
-            $dest_dir = '../assets/img/profiles';
-            if (!is_dir($dest_dir)) {
-                mkdir($dest_dir, 0777, true);
-            }
-            $new_filename = 'profile_' . $user_id . '_' . time() . '.' . $file_ext;
-            $dest_path = $dest_dir . '/' . $new_filename;
-            if (move_uploaded_file($file_tmp, $dest_path)) {
-                $profile_photo_url = '../../assets/img/profiles/' . $new_filename;
-                $_SESSION['profile_photo'] = $profile_photo_url;
-            }
+        $allowed_types = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP];
+        $img_info = @getimagesize($file_tmp);
+        if ($file_size > 5 * 1024 * 1024) {
+            echo json_encode(["success" => false, "message" => "Profile photo must be 5 MB or smaller."]);
+            exit;
+        }
+        if (!in_array($file_ext, $allowed_exts, true) || $img_info === false || !in_array($img_info[2], $allowed_types, true)) {
+            echo json_encode(["success" => false, "message" => "Invalid image file. Only JPG, PNG, GIF, and WEBP images are allowed."]);
+            exit;
+        }
+        $dest_dir = '../assets/img/profiles';
+        if (!is_dir($dest_dir)) {
+            mkdir($dest_dir, 0755, true);
+        }
+        $new_filename = 'profile_' . (int)$user_id . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $file_ext;
+        $dest_path = $dest_dir . '/' . $new_filename;
+        if (move_uploaded_file($file_tmp, $dest_path)) {
+            $profile_photo_url = '../../assets/img/profiles/' . $new_filename;
+            $_SESSION['profile_photo'] = $profile_photo_url;
         }
     }
 

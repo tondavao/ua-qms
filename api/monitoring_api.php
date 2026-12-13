@@ -17,6 +17,9 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'QMO Admin') {
 }
 
 $action = $_GET['action'] ?? '';
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 
 if ($action === 'get_monitoring_data') {
     // Get active academic year and active semester from configurations

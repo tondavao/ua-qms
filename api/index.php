@@ -22,7 +22,7 @@ if ($request_path === '/') {
 }
 
 $segments = explode('/', trim($request_path, '/'));
-$blocked_roots = ['config', 'database', 'deployment', 'includes', 'scratch', 'tmp'];
+$blocked_roots = ['config', 'database', 'deployment', 'includes', 'scratch', 'tmp', 'uploads', '.git'];
 
 if (in_array($segments[0] ?? '', $blocked_roots, true)) {
     http_response_code(404);
@@ -34,7 +34,7 @@ $target = realpath($root . $request_path);
 
 if (
     $target === false ||
-    strncmp($target, $root, strlen($root)) !== 0 ||
+    strncmp($target, $root . DIRECTORY_SEPARATOR, strlen($root) + 1) !== 0 ||
     !is_file($target) ||
     strtolower(pathinfo($target, PATHINFO_EXTENSION)) !== 'php'
 ) {

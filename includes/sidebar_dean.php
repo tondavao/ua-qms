@@ -437,6 +437,10 @@ if (isset($_SESSION['office_id']) && !empty($_SESSION['office_id'])) {
     #announcementModal, #modal-container, #scannerModal, #delete-confirm-modal, #accountModal, #profile-settings-modal, #messaging-modal, #notification-activity-modal {
         z-index: 9999 !important;
     }
+    /* System alert & confirm dialogs must always render above all active modals */
+    #theme-alert-modal, #theme-confirm-modal {
+        z-index: 200000 !important;
+    }
 
     /* Enhance outline and shadows in all card divisions/containers for better separation */
     .bg-white.rounded-xl, 
@@ -677,18 +681,23 @@ if (isset($_SESSION['office_id']) && !empty($_SESSION['office_id'])) {
                 <div class="space-y-3">
                     <div>
                         <label class="block text-xs font-bold text-gray-500 uppercase mb-1">New Password</label>
-                        <input type="password" id="profile-new-password" placeholder="Leave blank to keep current" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-[#800000] focus:border-transparent">
+                        <input type="password" id="profile-new-password" minlength="8" oninput="updateProfilePasswordStrength()" placeholder="Min. 8 characters (leave blank to keep current)" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-[#800000] focus:border-transparent">
+                        <div id="profile-password-strength-wrap" class="hidden mt-2 space-y-1">
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span class="text-gray-500 font-medium">Password Strength:</span>
+                                <span id="profile-password-strength-label" class="font-bold">Weak</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                <div id="profile-password-strength-bar" class="h-full rounded-full transition-all duration-200" style="width: 0%;"></div>
+                            </div>
+                            <p id="profile-password-strength-hint" class="text-[11px] text-gray-500"></p>
+                        </div>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Confirm New Password</label>
-                        <input type="password" id="profile-confirm-password" placeholder="Confirm new password" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-[#800000] focus:border-transparent">
+                        <input type="password" id="profile-confirm-password" minlength="8" placeholder="Confirm new password" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-[#800000] focus:border-transparent">
                     </div>
                 </div>
-            </div>
-            
-            <div class="border-t border-gray-100 pt-4">
-                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Current Password <span class="text-red-500">*</span></label>
-                <input type="password" id="profile-current-password" required placeholder="Required to save changes" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-[#800000] focus:border-transparent">
             </div>
             
             <div class="flex justify-end gap-3 pt-2">
@@ -704,7 +713,7 @@ if (isset($_SESSION['office_id']) && !empty($_SESSION['office_id'])) {
 </div>
 
 <!-- Custom Themed Alert Modal -->
-<div id="theme-alert-modal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-[10000] backdrop-blur-sm p-4">
+<div id="theme-alert-modal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-[200000] backdrop-blur-sm p-4" style="z-index: 200000;">
     <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden transform scale-95 transition-transform duration-300">
         <div class="px-6 py-4 bg-[#800000] text-white flex justify-between items-center">
             <h3 class="font-bold flex items-center gap-2"><i class="fas fa-info-circle"></i> System Message</h3>
@@ -720,7 +729,7 @@ if (isset($_SESSION['office_id']) && !empty($_SESSION['office_id'])) {
 </div>
 
 <!-- Custom Themed Confirm Modal -->
-<div id="theme-confirm-modal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-[10000] backdrop-blur-sm p-4">
+<div id="theme-confirm-modal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-[200000] backdrop-blur-sm p-4" style="z-index: 200000;">
     <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden transform scale-95 transition-transform duration-300">
         <div class="px-6 py-4 bg-[#800000] text-white flex justify-between items-center">
             <h3 class="font-bold flex items-center gap-2"><i class="fas fa-question-circle"></i> Confirm Action</h3>
@@ -780,6 +789,8 @@ window.showThemeAlert = function(message) {
     const modal = document.getElementById('theme-alert-modal');
     const text = document.getElementById('theme-alert-text');
     if (modal && text) {
+        document.body.appendChild(modal);
+        modal.style.zIndex = '200000';
         text.textContent = message;
         modal.classList.remove('hidden');
         modal.classList.add('flex');
@@ -798,6 +809,8 @@ window.showThemeConfirm = function(message, callback) {
     const modal = document.getElementById('theme-confirm-modal');
     const text = document.getElementById('theme-confirm-text');
     if (modal && text) {
+        document.body.appendChild(modal);
+        modal.style.zIndex = '200000';
         text.textContent = message;
         themeConfirmCallback = callback;
         modal.classList.remove('hidden');
@@ -906,15 +919,8 @@ function initDeanSidebarOnLoad() {
         overlay.style.opacity = '0';
         overlay.style.pointerEvents = 'none';
     }
-    showProgressBar();
-    window.addEventListener('load', () => {
-        hideProgressBar();
-        hidePageTransitionOverlay();
-    }, { once: true });
-    setTimeout(() => {
-        hideProgressBar();
-        hidePageTransitionOverlay();
-    }, 450);
+    hideProgressBar();
+    hidePageTransitionOverlay();
 }
 
 // Merge new head links and scripts
@@ -1171,6 +1177,68 @@ function setupMobileMenuButton() {
     }
 }
 
+window.evaluatePasswordStrength = function(password) {
+    const pwd = String(password || '');
+    if (!pwd) return null;
+    const hasLower = /[a-z]/.test(pwd);
+    const hasUpper = /[A-Z]/.test(pwd);
+    const hasDigit = /\d/.test(pwd);
+    const hasSpecial = /[^A-Za-z0-9]/.test(pwd);
+    const variety = [hasLower, hasUpper, hasDigit, hasSpecial].filter(Boolean).length;
+    const isStrong = pwd.length >= 8 && (variety >= 3 || (pwd.length >= 12 && variety >= 2));
+
+    if (pwd.length < 8) {
+        return {
+            isStrong: false,
+            label: 'Weak',
+            barWidth: Math.max(15, Math.min(40, Math.round((pwd.length / 8) * 40))) + '%',
+            barClass: 'bg-red-500',
+            labelClass: 'text-red-600',
+            hint: `At least 8 characters required (${8 - pwd.length} more needed).`
+        };
+    }
+    if (!isStrong) {
+        return {
+            isStrong: false,
+            label: 'Weak',
+            barWidth: '55%',
+            barClass: 'bg-amber-500',
+            labelClass: 'text-amber-600',
+            hint: 'Add uppercase letters, numbers, or symbols to make it Strong.'
+        };
+    }
+    return {
+        isStrong: true,
+        label: 'Strong',
+        barWidth: '100%',
+        barClass: 'bg-emerald-500',
+        labelClass: 'text-emerald-600',
+        hint: 'Strong password — meets length and complexity requirements.'
+    };
+};
+
+function updateProfilePasswordStrength() {
+    const input = document.getElementById('profile-new-password');
+    const wrap = document.getElementById('profile-password-strength-wrap');
+    const label = document.getElementById('profile-password-strength-label');
+    const bar = document.getElementById('profile-password-strength-bar');
+    const hint = document.getElementById('profile-password-strength-hint');
+    if (!input || !wrap || !label || !bar || !hint) return;
+
+    const res = window.evaluatePasswordStrength(input.value);
+    if (!res) {
+        wrap.classList.add('hidden');
+        return;
+    }
+    wrap.classList.remove('hidden');
+    label.textContent = res.label;
+    label.className = 'font-bold ' + res.labelClass;
+    bar.style.width = res.barWidth;
+    bar.className = 'h-full rounded-full transition-all duration-200 ' + res.barClass;
+    hint.textContent = res.hint;
+}
+window.updateProfilePasswordStrength = updateProfilePasswordStrength;
+
 function openProfileSettingsModal() {
     const modal = document.getElementById('profile-settings-modal');
     if (!modal) return;
@@ -1179,6 +1247,7 @@ function openProfileSettingsModal() {
     document.getElementById('profile-settings-form').reset();
     document.getElementById('profile-settings-error').classList.add('hidden');
     document.getElementById('profile-settings-success').classList.add('hidden');
+    updateProfilePasswordStrength();
     
     const preview = document.getElementById('profile-photo-preview');
     if (preview) {
@@ -1242,11 +1311,15 @@ function handleProfileSettingsSubmit(event) {
     
     const fullName = document.getElementById('profile-full-name').value;
     const email = document.getElementById('profile-email').value;
-    const currentPassword = document.getElementById('profile-current-password').value;
     const newPassword = document.getElementById('profile-new-password').value;
     const confirmPassword = document.getElementById('profile-confirm-password').value;
     const photoFile = document.getElementById('profile-photo-file').files[0];
     
+    if (newPassword && newPassword.length < 8) {
+        errorDiv.textContent = "New password must be at least 8 characters long.";
+        errorDiv.classList.remove('hidden');
+        return;
+    }
     if (newPassword && newPassword !== confirmPassword) {
         errorDiv.textContent = "New passwords do not match.";
         errorDiv.classList.remove('hidden');
@@ -1256,7 +1329,6 @@ function handleProfileSettingsSubmit(event) {
     const formData = new FormData();
     formData.append('full_name', fullName);
     formData.append('email', email);
-    formData.append('current_password', currentPassword);
     if (newPassword) {
         formData.append('new_password', newPassword);
         formData.append('confirm_password', confirmPassword);
@@ -1287,10 +1359,10 @@ function handleProfileSettingsSubmit(event) {
                 }
             }
             
-            // Clear current/new password fields
-            document.getElementById('profile-current-password').value = '';
+            // Clear new password fields and strength meter
             document.getElementById('profile-new-password').value = '';
             document.getElementById('profile-confirm-password').value = '';
+            updateProfilePasswordStrength();
             
             // Auto close after 1.5s
             setTimeout(closeProfileSettingsModal, 1500);
@@ -1409,7 +1481,7 @@ function initHeaderTooltips() {
     const inboxBtn = document.getElementById('inbox-btn');
     if (inboxBtn) {
         inboxBtn.classList.add('has-tooltip');
-        inboxBtn.setAttribute('data-label', 'Messenger');
+        inboxBtn.setAttribute('data-label', 'kasUbAy Chat');
     }
     const notifBtn = document.getElementById('notification-bell') || document.getElementById('notification-btn');
     if (notifBtn) {
@@ -1470,12 +1542,8 @@ function initDeanSidebar() {
             return;
         }
         
-        e.preventDefault();
+        // Navigate immediately (0ms delay) with lightweight top progress bar
         showProgressBar();
-        showPageTransitionOverlay();
-        originalSetTimeout(() => {
-            window.location.href = href;
-        }, 240);
     });
 
     setupMobileMenuButton();
@@ -1511,7 +1579,7 @@ if (document.readyState === 'loading') {
     initDeanSidebarOnLoad();
 }
 
-// Auto-dismiss alerts after 5 seconds system-wide
+// Auto-dismiss alerts after 5 seconds system-wide (MutationObserver instead of 1s polling)
 (function() {
     function autoDismissAlerts() {
         const alerts = document.querySelectorAll('.alert, [class^="alert-"], [class*=" alert-"], .error, .qms-alert, .toast, .dismissible-alert');
@@ -1519,25 +1587,41 @@ if (document.readyState === 'loading') {
             if (el.dataset.dismissed === 'true') return;
             el.dataset.dismissed = 'true';
             
-            setTimeout(() => {
+            originalSetTimeout(() => {
                 el.style.transition = 'opacity 0.5s ease-out, max-height 0.5s ease-out, padding 0.5s ease-out, margin 0.5s ease-out';
                 el.style.opacity = '0';
-                setTimeout(() => {
+                originalSetTimeout(() => {
                     el.style.maxHeight = '0px';
                     el.style.paddingTop = '0px';
                     el.style.paddingBottom = '0px';
                     el.style.marginTop = '0px';
                     el.style.marginBottom = '0px';
                     el.style.overflow = 'hidden';
-                    setTimeout(() => el.remove(), 500);
+                    originalSetTimeout(() => el.remove(), 500);
                 }, 500);
             }, 5000);
         });
     }
-    document.addEventListener('DOMContentLoaded', autoDismissAlerts);
-    setInterval(autoDismissAlerts, 1000);
+    const startObserver = () => {
+        autoDismissAlerts();
+        if (typeof MutationObserver !== 'undefined' && document.body) {
+            let timer = null;
+            new MutationObserver(() => {
+                if (timer) return;
+                timer = originalSetTimeout(() => {
+                    timer = null;
+                    autoDismissAlerts();
+                }, 250);
+            }).observe(document.body, { childList: true, subtree: true });
+        }
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startObserver);
+    } else {
+        startObserver();
+    }
 })();
 </script>
-<script src="https://unpkg.com/lucide@latest"></script>
-<script src="../../assets/js/custom-select.js?v=1.3"></script>
-<script src="../../assets/js/mfa-settings.js?v=1.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
+<script src="../../assets/js/custom-select.js?v=1.3" defer></script>
+<script src="../../assets/js/mfa-settings.js?v=1.0" defer></script>

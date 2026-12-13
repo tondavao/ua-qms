@@ -1,6 +1,6 @@
 <?php
 // manage_accounts_api.php
-
+session_start();
 header('Content-Type: application/json');
 
 // Allow only POST requests for write operations
@@ -10,10 +10,15 @@ $method = $_SERVER['REQUEST_METHOD'];
 require_once '../config/db.php';  // Database connection
 require_once '../config/auth.php';        // Authentication functions
 
-// Check if the user is authenticated (adjust function as needed)
-if (!isAuthenticated()) {
+// Require authenticated QMO Admin session
+if (!isset($_SESSION['user_id']) || !isset($_SESSION['role'])) {
     http_response_code(401);
     echo json_encode(['error' => 'Unauthorized']);
+    exit;
+}
+if ($_SESSION['role'] !== 'QMO Admin') {
+    http_response_code(403);
+    echo json_encode(['error' => 'Forbidden: QMO Admin access required']);
     exit;
 }
 
@@ -70,9 +75,14 @@ function createUser($data) {
         echo json_encode(['error' => 'Username and password required']);
         return;
     }
+    if (strlen((string)$data['password']) < 8) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Password must be at least 8 characters']);
+        return;
+    }
 
-    $username = $data['username'];
-    $password = password_hash($data['password'], PASSWORD_DEFAULT);
+    $username = trim((string)$data['username']);
+    $password = password_hash((string)$data['password'], PASSWORD_DEFAULT);
 
     $stmt = $conn->prepare("INSERT INTO users (full_name, password, email, role) VALUES (?, ?, ?, 'Office')");
     $stmt->bind_param('sss', $username, $password, $username);
@@ -107,9 +117,17 @@ function updateUser($data) {
         return;
     }
 
-    $id = $data['id'];
-    $username = isset($data['username']) ? $data['username'] : null;
-    $password = isset($data['password']) ? password_hash($data['password'], PASSWORD_DEFAULT) : null;
+    $id = (int)$data['id'];
+    $username = isset($data['username']) ? trim((string)$data['username']) : null;
+    $password = null;
+    if (isset($data['password']) && (string)$data['password'] !== '') {
+        if (strlen((string)$data['password']) < 8) {
+            http_response_code(400);
+            echo json_encode(['error' => 'Password must be at least 8 characters']);
+            return;
+        }
+        $password = password_hash((string)$data['password'], PASSWORD_DEFAULT);
+    }
 
     $fields = [];
     $params = [];
@@ -155,7 +173,12 @@ function deleteUser($data) {
         return;
     }
 
-    $id = $data['id'];
+    $id = (int)$data['id'];
+    if ($id === (int)($_SESSION['user_id'] ?? 0)) {
+        http_response_code(400);
+        echo json_encode(['error' => 'You cannot delete your own active account']);
+        return;
+    }
     $stmt = $conn->prepare("DELETE FROM users WHERE user_id = ?");
     $stmt->bind_param('i', $id);
 

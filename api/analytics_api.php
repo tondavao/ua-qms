@@ -20,6 +20,9 @@ if (!isset($_SESSION['user_id'])) {
 $action = $_GET['action'] ?? '';
 $user_id = $_SESSION['user_id'];
 $role = $_SESSION['role'] ?? '';
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 
 // Track document analytics when document is submitted/reviewed
 if ($action === 'track_document_analytics') {

@@ -452,7 +452,7 @@ $has_selected_id = isset($_GET['id']);
     <script src="../../assets/js/notifications.js" defer></script>
     <link rel="stylesheet" href="../../assets/css/file-viewer.css">
     <script src="../../assets/js/file-viewer.js" defer></script>
-    <script src="../../assets/js/document-editor.js" defer></script>
+    <script src="../../assets/js/document-editor.js?v=4.0" defer></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
@@ -759,16 +759,17 @@ $has_selected_id = isset($_GET['id']);
                                         <div class="flex-1 min-w-0">
                                             <p class="text-sm font-bold text-gray-900 truncate"><?php echo htmlspecialchars($selected_doc['file_name']); ?> <?php if(isset($selected_doc['version_number']) && $selected_doc['version_number'] > 1) echo '<span class="bg-[#800000] text-white text-[10px] font-bold px-2 py-0.5 rounded-md ml-2 shadow-sm border border-red-900"><i class="fas fa-code-branch mr-1"></i>Revision '.$selected_doc['version_number'].'</span>'; ?></p>
                                             <p class="text-xs text-gray-500 flex items-center gap-2 flex-wrap">
-                                                <span>Click to preview or highlight/edit document for revision feedback</span>
+                                                <span>Click to preview or annotate document pages for revision feedback</span>
                                                 <span id="qmo-edits-saved-badge" class="<?php echo $selected_doc_annotation ? 'inline-flex' : 'hidden'; ?> items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold">
-                                                    <i class="fas fa-highlighter text-[9px]"></i> Edits Attached
+                                                    <i class="fas fa-highlighter text-[9px]"></i> Annotated
                                                 </span>
                                             </p>
                                         </div>
                                         <div class="flex flex-col sm:flex-row gap-2">
-                                            <button type="button" onclick="openDocumentEditor(<?php echo (int)$selected_doc['document_id']; ?>, 'edit', function() { var b = document.getElementById('qmo-edits-saved-badge'); if (b) { b.classList.remove('hidden'); b.classList.add('inline-flex'); } })"
-                                                    class="px-4 py-2 bg-amber-50 text-[#800000] border border-amber-300 text-xs font-bold rounded-lg hover:bg-amber-100 transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
-                                                <i class="fas fa-highlighter text-[10px]"></i> EDIT / HIGHLIGHT
+                                            <button type="button" onclick="openDocumentEditor(<?php echo (int)$selected_doc['document_id']; ?>, 'edit', function(res) { var b = document.getElementById('qmo-edits-saved-badge'); if (b) { if (res && res.cleared) { b.classList.add('hidden'); b.classList.remove('inline-flex'); } else { b.classList.remove('hidden'); b.classList.add('inline-flex'); } } })"
+                                                    class="px-4 py-2 bg-amber-50 text-[#800000] border border-amber-300 text-xs font-bold rounded-lg hover:bg-amber-100 transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                                                    title="Open Page Annotator to highlight and pin revision notes">
+                                                <i class="fas fa-highlighter text-[10px]"></i> ANNOTATE
                                             </button>
                                             <button onclick="openFileViewer('<?php echo htmlspecialchars($selected_doc['file_path']); ?>', '<?php echo htmlspecialchars($selected_doc['file_name']); ?>')" 
                                                     class="px-4 py-2 bg-[#800000] text-white border border-[#800000] text-xs font-bold rounded-lg hover:bg-red-950 transition-all inline-flex items-center justify-center gap-1 whitespace-nowrap">
@@ -989,6 +990,9 @@ $has_selected_id = isset($_GET['id']);
         // Real-time auto-update review queue list without page refresh (single interval guarded for PJAX)
         if (window._qmoReviewQueueInterval) clearInterval(window._qmoReviewQueueInterval);
         window._qmoReviewQueueInterval = setInterval(async () => {
+            if (document.hidden) return;
+            const annotModal = document.getElementById('qms-doc-editor-modal');
+            if (annotModal && !annotModal.classList.contains('hidden')) return;
             if (!document.getElementById('reviewQueueContainer')) {
                 clearInterval(window._qmoReviewQueueInterval);
                 window._qmoReviewQueueInterval = null;
@@ -1028,7 +1032,7 @@ $has_selected_id = isset($_GET['id']);
             } catch (err) {
                 console.error('Error auto-refreshing review queue:', err);
             }
-        }, 5000);
+        }, 12000);
 
     // --- MULTI-PAGE SCANNER MODULE ---
     var modalStream = modalStream || null;

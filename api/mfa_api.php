@@ -299,9 +299,14 @@ switch ($action) {
         }
         $targetEmail = trim((string)($input['email'] ?? ''));
         if (!$targetEmail) {
-            $resU = $conn->query("SELECT email, full_name FROM users WHERE user_id = $user_id");
-            $u = $resU ? $resU->fetch_assoc() : null;
-            $targetEmail = $u['email'] ?? '';
+            $stmtU = $conn->prepare("SELECT email, full_name FROM users WHERE user_id = ?");
+            if ($stmtU) {
+                $stmtU->bind_param("i", $user_id);
+                $stmtU->execute();
+                $u = $stmtU->get_result()->fetch_assoc();
+                $stmtU->close();
+                $targetEmail = $u['email'] ?? '';
+            }
         }
         $res = ua_qms_send_email_otp($conn, $user_id, $targetEmail, $_SESSION['full_name'] ?? 'Admin');
         if (!empty($res['sent'])) {

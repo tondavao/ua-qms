@@ -320,7 +320,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="../../assets/js/messaging.js" defer></script>
     <script src="../../assets/js/notifications.js" defer></script>
-    <script src="../../assets/js/document-editor.js" defer></script>
+    <script src="../../assets/js/document-editor.js?v=4.0" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="../../assets/js/scanner-processor.js"></script>
     <style>
@@ -656,10 +656,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                                              <?php if ($previous_has_edits): ?>
                                                  <div class="mt-3 pt-3 border-t border-red-200 flex flex-wrap items-center justify-between gap-2">
                                                      <span class="text-xs text-red-900 font-semibold flex items-center gap-1.5">
-                                                         <i class="fas fa-highlighter text-[#800000]"></i> Reviewer attached highlighted edits on your document.
+                                                         <i class="fas fa-highlighter text-[#800000]"></i> Reviewer attached page annotations on your document.
                                                      </span>
                                                      <button type="button" onclick="openDocumentEditor(<?php echo (int)$previous_version['document_id']; ?>, 'view')" class="px-3 py-1.5 bg-[#800000] hover:bg-red-900 text-white text-xs font-bold rounded-lg shadow-sm transition inline-flex items-center gap-1.5">
-                                                         <i class="fas fa-highlighter text-[10px]"></i> View Highlighted Edits
+                                                         <i class="fas fa-highlighter text-[10px]"></i> View Annotations
                                                      </button>
                                                  </div>
                                              <?php endif; ?>

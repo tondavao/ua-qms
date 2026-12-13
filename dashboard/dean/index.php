@@ -201,7 +201,7 @@ if ($stmt_missing) {
     </script>
     <script src="../../assets/js/messaging.js" defer></script>
     <script src="../../assets/js/notifications.js" defer></script>
-    <script src="../../assets/js/document-editor.js" defer></script>
+    <script src="../../assets/js/document-editor.js?v=4.0" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         :root {
@@ -329,7 +329,7 @@ if ($stmt_missing) {
                                         <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px;">
                                             <?php if (!empty($rev['has_edits'])): ?>
                                                 <button type="button" onclick="openDocumentEditor(<?php echo (int)$rev['document_id']; ?>, 'view')" style="font-size: 0.8rem; padding: 5px 12px; background: #fef3c7; color: #78350f; border: 1px solid #fcd34d; border-radius: 6px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-                                                    <i class="fas fa-highlighter"></i> View Highlighted Edits
+                                                    <i class="fas fa-highlighter"></i> View Annotations
                                                 </button>
                                             <?php endif; ?>
                                             <a href="submit_document.php?re-submit=<?php echo $rev['document_id']; ?>" class="btn btn-primary" style="font-size: 0.8rem; padding: 5px 12px;">
@@ -617,7 +617,7 @@ if ($stmt_missing) {
                                             <strong>Admin Comment:</strong> <span style="color: #b91c1c; font-weight: 600;">${escapeHtml(rev.remarks)}</span>
                                         </p>
                                         <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px;">
-                                            ${Number(rev.has_edits) ? `<button type="button" onclick="openDocumentEditor(${Number(rev.document_id)}, 'view')" style="font-size: 0.8rem; padding: 5px 12px; background: #fef3c7; color: #78350f; border: 1px solid #fcd34d; border-radius: 6px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;"><i class="fas fa-highlighter"></i> View Highlighted Edits</button>` : ''}
+                                            ${Number(rev.has_edits) ? `<button type="button" onclick="openDocumentEditor(${Number(rev.document_id)}, 'view')" style="font-size: 0.8rem; padding: 5px 12px; background: #fef3c7; color: #78350f; border: 1px solid #fcd34d; border-radius: 6px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;"><i class="fas fa-highlighter"></i> View Annotations</button>` : ''}
                                             <a href="submit_document.php?re-submit=${encodeURIComponent(rev.document_id)}" class="btn btn-primary" style="font-size: 0.8rem; padding: 5px 12px;">
                                                 <i data-lucide="upload-cloud" style="width: 14px;"></i> Re-submit Version
                                             </a>

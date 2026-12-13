@@ -16,8 +16,14 @@ const Notifications = {
         this.createActivityModal();
         this.bindEvents();
         
-        // Check for new notifications every 5 seconds
-        setInterval(() => this.updateUnreadCount(), 5000);
+        // Check for new notifications every 15 seconds while tab is visible
+        setInterval(() => {
+            if (!document.hidden) this.updateUnreadCount();
+        }, 15000);
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) this.updateUnreadCount();
+        });
     },
 
     updateUnreadCount: function() {

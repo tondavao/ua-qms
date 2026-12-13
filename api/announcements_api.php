@@ -13,6 +13,9 @@ if (!isset($_SESSION['user_id'])) {
 $user_id = $_SESSION['user_id'];
 $role = $_SESSION['role'];
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 
 switch ($action) {
     case 'get_announcements':
@@ -46,25 +49,34 @@ switch ($action) {
             exit;
         }
 
-        // Image upload handling
+        // Image upload handling (validated image content + 10 MB limit)
         if (isset($_FILES['announcement_image']) && $_FILES['announcement_image']['error'] === UPLOAD_ERR_OK) {
             $fileTmpPath = $_FILES['announcement_image']['tmp_name'];
             $fileName = $_FILES['announcement_image']['name'];
+            $fileSize = (int)($_FILES['announcement_image']['size'] ?? 0);
             $fileExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
             
             $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-            if (in_array($fileExtension, $allowedExtensions)) {
-                $uploadDir = __DIR__ . '/../uploads/announcements/';
-                if (!file_exists($uploadDir)) {
-                    mkdir($uploadDir, 0777, true);
-                }
-                
-                $newFileName = md5(time() . $fileName) . '.' . $fileExtension;
-                $dest_path = $uploadDir . $newFileName;
-                
-                if (move_uploaded_file($fileTmpPath, $dest_path)) {
-                    $image_path = 'uploads/announcements/' . $newFileName;
-                }
+            $allowedTypes = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP];
+            $imgInfo = @getimagesize($fileTmpPath);
+            if ($fileSize > 10 * 1024 * 1024) {
+                echo json_encode(["success" => false, "message" => "Announcement image must be 10 MB or smaller"]);
+                exit;
+            }
+            if (!in_array($fileExtension, $allowedExtensions, true) || $imgInfo === false || !in_array($imgInfo[2], $allowedTypes, true)) {
+                echo json_encode(["success" => false, "message" => "Invalid image file. Only JPG, PNG, GIF, and WEBP are allowed"]);
+                exit;
+            }
+            $uploadDir = __DIR__ . '/../uploads/announcements/';
+            if (!file_exists($uploadDir)) {
+                mkdir($uploadDir, 0755, true);
+            }
+            
+            $newFileName = bin2hex(random_bytes(12)) . '.' . $fileExtension;
+            $dest_path = $uploadDir . $newFileName;
+            
+            if (move_uploaded_file($fileTmpPath, $dest_path)) {
+                $image_path = 'uploads/announcements/' . $newFileName;
             }
         }
 
@@ -172,33 +184,43 @@ switch ($action) {
             $image_path = null;
         }
 
-        // Image upload handling (new image)
+        // Image upload handling (new image, validated content)
         if (isset($_FILES['announcement_image']) && $_FILES['announcement_image']['error'] === UPLOAD_ERR_OK) {
             $fileTmpPath = $_FILES['announcement_image']['tmp_name'];
             $fileName = $_FILES['announcement_image']['name'];
+            $fileSize = (int)($_FILES['announcement_image']['size'] ?? 0);
             $fileExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
             
             $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-            if (in_array($fileExtension, $allowedExtensions)) {
-                $uploadDir = __DIR__ . '/../uploads/announcements/';
-                if (!file_exists($uploadDir)) {
-                    mkdir($uploadDir, 0777, true);
+            $allowedTypes = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP];
+            $imgInfo = @getimagesize($fileTmpPath);
+            if ($fileSize > 10 * 1024 * 1024) {
+                echo json_encode(["success" => false, "message" => "Announcement image must be 10 MB or smaller"]);
+                exit;
+            }
+            if (!in_array($fileExtension, $allowedExtensions, true) || $imgInfo === false || !in_array($imgInfo[2], $allowedTypes, true)) {
+                echo json_encode(["success" => false, "message" => "Invalid image file. Only JPG, PNG, GIF, and WEBP are allowed"]);
+                exit;
+            }
+            $uploadDir = __DIR__ . '/../uploads/announcements/';
+            if (!file_exists($uploadDir)) {
+                mkdir($uploadDir, 0755, true);
+            }
+            
+            // Delete old image if new one is uploaded (confined to announcements folder)
+            if ($ann['image_path']) {
+                $baseReal = realpath($uploadDir);
+                $oldReal = realpath(__DIR__ . '/../' . $ann['image_path']);
+                if ($baseReal && $oldReal && strpos($oldReal, $baseReal . DIRECTORY_SEPARATOR) === 0 && is_file($oldReal)) {
+                    @unlink($oldReal);
                 }
-                
-                // Delete old image if new one is uploaded
-                if ($ann['image_path']) {
-                    $old_full_path = __DIR__ . '/../' . $ann['image_path'];
-                    if (file_exists($old_full_path)) {
-                        unlink($old_full_path);
-                    }
-                }
-                
-                $newFileName = md5(time() . $fileName) . '.' . $fileExtension;
-                $dest_path = $uploadDir . $newFileName;
-                
-                if (move_uploaded_file($fileTmpPath, $dest_path)) {
-                    $image_path = 'uploads/announcements/' . $newFileName;
-                }
+            }
+            
+            $newFileName = bin2hex(random_bytes(12)) . '.' . $fileExtension;
+            $dest_path = $uploadDir . $newFileName;
+            
+            if (move_uploaded_file($fileTmpPath, $dest_path)) {
+                $image_path = 'uploads/announcements/' . $newFileName;
             }
         }
 
@@ -236,9 +258,10 @@ switch ($action) {
         $stmt_select->close();
 
         if ($ann && $ann['image_path']) {
-            $full_path = __DIR__ . '/../' . $ann['image_path'];
-            if (file_exists($full_path)) {
-                unlink($full_path);
+            $baseReal = realpath(__DIR__ . '/../uploads/announcements');
+            $targetReal = realpath(__DIR__ . '/../' . $ann['image_path']);
+            if ($baseReal && $targetReal && strpos($targetReal, $baseReal . DIRECTORY_SEPARATOR) === 0 && is_file($targetReal)) {
+                @unlink($targetReal);
             }
         }
 

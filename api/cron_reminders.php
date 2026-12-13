@@ -17,20 +17,30 @@ ua_qms_ensure_target_office_table($conn);
 
 header("Content-Type: application/json");
 
-// Check authorization if not running in CLI and not a silent run
+// Check authorization if not running in CLI
 $is_cli = (php_sapi_name() === 'cli');
 $is_force = isset($_GET['force']) || isset($_POST['force']);
 $is_silent = isset($_GET['silent']) || isset($_POST['silent']);
 
-if (!$is_cli && $is_force) {
-    // Only QMO Admin can force run
-    if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'QMO Admin') {
+if (!$is_cli) {
+    $sessionRole = $_SESSION['role'] ?? '';
+    $sessionUid = $_SESSION['user_id'] ?? null;
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+    if (!$sessionUid) {
+        http_response_code(401);
+        echo json_encode(["success" => false, "message" => "Unauthorized access"]);
+        exit;
+    }
+    if ($is_force && $sessionRole !== 'QMO Admin') {
+        http_response_code(403);
         echo json_encode(["success" => false, "message" => "Unauthorized access"]);
         exit;
     }
 }
 
-// Check cooldown to prevent excessive execution (except when forced)
+// Check cooldown to prevent excessive execution (except when forced by CLI or QMO Admin)
 if (!$is_force) {
     $sql_cooldown = "SELECT setting_value FROM system_settings WHERE setting_key = 'last_reminder_run'";
     $res_cooldown = $conn->query($sql_cooldown);
@@ -41,10 +51,8 @@ if (!$is_force) {
     
     // 1 hour cooldown (3600 seconds)
     if (time() - $last_run < 3600) {
-        if ($is_silent) {
-            echo json_encode(["success" => true, "message" => "Skipped (cooldown active)"]);
-            exit;
-        }
+        echo json_encode(["success" => true, "message" => "Skipped (cooldown active)"]);
+        exit;
     }
 }
 

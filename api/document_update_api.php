@@ -123,8 +123,8 @@ if ($action === 'log_upload_process') {
         exit();
     }
 
-    // Get file info
-    $sql_doc = "SELECT file_name, file_path FROM documents WHERE document_id = ?";
+    // Get file info and verify ownership (IDOR protection)
+    $sql_doc = "SELECT office_id, file_name, file_path FROM documents WHERE document_id = ?";
     $stmt_doc = $conn->prepare($sql_doc);
     $stmt_doc->bind_param("i", $document_id);
     $stmt_doc->execute();
@@ -135,8 +135,17 @@ if ($action === 'log_upload_process') {
         echo json_encode(['success' => false, 'message' => 'Document not found']);
         exit();
     }
+    if ($role !== 'QMO Admin' && (int)$doc_row['office_id'] !== (int)$office_id) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Access denied for this document']);
+        exit();
+    }
 
-    $file_size = file_exists($doc_row['file_path']) ? filesize($doc_row['file_path']) : 0;
+    $resolved_path = $doc_row['file_path'];
+    if (strpos($resolved_path, '../../') === 0) {
+        $resolved_path = '../' . substr($resolved_path, 6);
+    }
+    $file_size = file_exists($resolved_path) ? filesize($resolved_path) : 0;
     $file_type = pathinfo($doc_row['file_name'], PATHINFO_EXTENSION);
     $ip_address = $_SERVER['REMOTE_ADDR'] ?? '';
 

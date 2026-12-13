@@ -11,6 +11,10 @@ if (!isset($_SESSION['user_id'])) {
 
 $user_id = $_SESSION['user_id'];
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
+// Release session file lock early so concurrent polling never stalls page loads
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 
 switch ($action) {
     case 'get_notifications':
@@ -88,10 +92,13 @@ function generateDefaultRoute($user_id, $notification_row, $conn) {
         // QMO Admin notifications route to monitoring or review submissions
         if ($notification_row['related_document_id']) {
             $doc_id = (int)$notification_row['related_document_id'];
-            $status_check = $conn->query("SELECT status FROM documents WHERE document_id = $doc_id");
-            if ($status_check && $status_check->num_rows > 0) {
-                $status_row = $status_check->fetch_assoc();
-                if ($status_row['status'] === 'Awaiting Review' || $status_row['status'] === 'Pending') {
+            $stmt_st = $conn->prepare("SELECT status FROM documents WHERE document_id = ?");
+            if ($stmt_st) {
+                $stmt_st->bind_param("i", $doc_id);
+                $stmt_st->execute();
+                $status_row = $stmt_st->get_result()->fetch_assoc();
+                $stmt_st->close();
+                if ($status_row && ($status_row['status'] === 'Awaiting Review' || $status_row['status'] === 'Pending')) {
                     return "dashboard/qmo/review_submissions.php?id=" . $doc_id;
                 }
             }

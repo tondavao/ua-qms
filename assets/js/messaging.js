@@ -1,7 +1,7 @@
 /**
  * UA QMS Messaging System
- * Handles conversations, composing, and viewing messages in a Messenger-like interface.
- * Adjusted for full mobile responsiveness (Kasubay Messenger).
+ * Handles conversations, composing, and viewing messages in a chat interface.
+ * Adjusted for full mobile responsiveness (kasUbAy Chat).
  */
 
 const Messaging = {
@@ -15,16 +15,23 @@ const Messaging = {
         this.bindEvents();
         this.checkAdminPrivileges();
         
-        // Check for unread messages and update conversations every 10 seconds
+        // Poll unread count every 15s (only while tab is active; only refresh open chat when modal is visible)
         setInterval(() => {
+            if (document.hidden) return;
             this.updateUnreadCount();
-            if (document.getElementById('conversations-list')) {
+            const modal = document.getElementById('messaging-modal');
+            const isOpen = modal && !modal.classList.contains('hidden');
+            if (isOpen && document.getElementById('conversations-list')) {
                 this.loadConversations();
             }
-            if (this.currentConversationId) {
-                this.viewConversation(this.currentConversationId, false); // Reload current conversation without marking read again
+            if (isOpen && this.currentConversationId) {
+                this.viewConversation(this.currentConversationId, false);
             }
-        }, 10000);
+        }, 15000);
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) this.updateUnreadCount();
+        });
     },
 
     updateUnreadCount: function() {
@@ -55,7 +62,7 @@ const Messaging = {
                     <!-- Modal Header -->
                     <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-[#800000] text-white flex-shrink-0">
                         <h2 class="text-lg font-bold flex items-center gap-2">
-                            <i class="fas fa-comments"></i> Kasubay Messenger
+                            <i class="fas fa-comments"></i> kasUbAy Chat
                         </h2>
                         <button onclick="Messaging.toggleModal()" class="text-white hover:text-gray-200 transition p-1">
                             <i class="fas fa-times text-xl"></i>

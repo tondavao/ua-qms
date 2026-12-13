@@ -203,7 +203,7 @@ foreach ($series_groups as $s_key => $versions) {
     <script src="../../assets/js/messaging.js" defer></script>
     <script src="../../assets/js/notifications.js" defer></script>
     <script src="../../assets/js/universal-file-viewer.js" defer></script>
-    <script src="../../assets/js/document-editor.js" defer></script>
+    <script src="../../assets/js/document-editor.js?v=4.0" defer></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
@@ -447,8 +447,8 @@ foreach ($series_groups as $s_key => $versions) {
                                                             <button type="button"
                                                                 onclick="openDocumentEditor(<?php echo (int)$sub['document_id']; ?>, 'view')"
                                                                 class="px-2.5 py-1.5 bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold rounded-lg hover:bg-amber-200 transition-all uppercase inline-flex items-center justify-center gap-1 whitespace-nowrap"
-                                                                title="View QMO reviewer highlights and edits">
-                                                                <i class="fas fa-highlighter text-[9px]"></i> VIEW EDITS
+                                                                title="View QMO reviewer page annotations and notes">
+                                                                <i class="fas fa-highlighter text-[9px]"></i> ANNOTATIONS
                                                             </button>
                                                         <?php endif; ?>
 
@@ -533,8 +533,8 @@ foreach ($series_groups as $s_key => $versions) {
                                                                                 <td class="py-2.5 text-right">
                                                                                     <div class="inline-flex items-center gap-1.5">
                                                                                         <?php if (!empty($prev['has_edits'])): ?>
-                                                                                            <button type="button" onclick="openDocumentEditor(<?php echo (int)$prev['document_id']; ?>, 'view')" class="px-2.5 py-1 bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold rounded-lg hover:bg-amber-200 transition uppercase inline-flex items-center gap-1">
-                                                                                                <i class="fas fa-highlighter text-[8px]"></i> Edits
+                                                                                            <button type="button" onclick="openDocumentEditor(<?php echo (int)$prev['document_id']; ?>, 'view')" class="px-2.5 py-1 bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold rounded-lg hover:bg-amber-200 transition uppercase inline-flex items-center gap-1" title="View QMO page annotations">
+                                                                                                <i class="fas fa-highlighter text-[8px]"></i> Annotations
                                                                                             </button>
                                                                                         <?php endif; ?>
                                                                                         <button onclick="openUniversalFileViewer(

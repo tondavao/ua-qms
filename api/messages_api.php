@@ -12,6 +12,10 @@ if (!isset($_SESSION['user_id'])) {
 $user_id = $_SESSION['user_id'];
 $role = $_SESSION['role'];
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
+// Release session file lock early so concurrent AJAX requests run in parallel
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 
 function update_last_message_at($conn, $conversation_id) {
     $stmt = $conn->prepare("UPDATE conversations SET last_message_at = CURRENT_TIMESTAMP WHERE conversation_id = ?");

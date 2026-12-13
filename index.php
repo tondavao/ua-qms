@@ -32,6 +32,7 @@ if (isset($_POST['submit'])) {
                 exit();
             }
 
+            session_regenerate_id(true);
             $_SESSION['user_id'] = $user['user_id'];
             $_SESSION['full_name'] = $user['full_name'];
             $_SESSION['role'] = $user['role'];
@@ -122,7 +123,7 @@ if (isset($_POST['submit'])) {
                         <input type="checkbox" name="remember">
                         <span>Remember Me</span>
                     </label>
-                    <a href="auth/forgot-password.php">Forgot Password?</a>
+                    <a href="forgot-password.php">Forgot Password?</a>
                 </div>
 
                 <button type="submit" name="submit">Log In</button>

@@ -9,7 +9,10 @@ function isAuthenticated() {
         return true;
     }
 
-    $API_KEY = getenv('UA_QMS_API_KEY') ?: 'supersecretapikey';
+    $API_KEY = getenv('UA_QMS_API_KEY');
+    if (!is_string($API_KEY) || strlen($API_KEY) < 16) {
+        return false;
+    }
 
     $auth = '';
     if (function_exists('getallheaders')) {
