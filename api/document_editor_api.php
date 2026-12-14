@@ -154,8 +154,15 @@ switch ($action) {
         $ann = $stmt_a->get_result()->fetch_assoc();
         $stmt_a->close();
 
+        $can_edit = ($role === 'QMO Admin' && $doc['status'] === 'Awaiting Review');
+        // Do not expose in-progress QMO draft annotations to Dean/Office users before review is finalized
+        if ($role !== 'QMO Admin' && $doc['status'] === 'Awaiting Review') {
+            $ann = null;
+        }
+
         echo json_encode([
             'success' => true,
+            'can_edit' => $can_edit,
             'document' => [
                 'document_id' => (int)$doc['document_id'],
                 'file_name' => $doc['file_name'],
@@ -197,6 +204,27 @@ switch ($action) {
 
         if (!$doc_id) {
             echo json_encode(['success' => false, 'error' => 'Missing document ID.']);
+            exit();
+        }
+
+        // Enforce immutable audit history: ONLY documents currently 'Awaiting Review' can be annotated/edited
+        $stmt_status = $conn->prepare("SELECT status FROM documents WHERE document_id = ?");
+        $stmt_status->bind_param("i", $doc_id);
+        $stmt_status->execute();
+        $doc_row = $stmt_status->get_result()->fetch_assoc();
+        $stmt_status->close();
+
+        if (!$doc_row) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'error' => 'Document not found.']);
+            exit();
+        }
+        if ($doc_row['status'] !== 'Awaiting Review') {
+            http_response_code(403);
+            echo json_encode([
+                'success' => false,
+                'error' => "Annotations are locked (read-only) because this document's status is '{$doc_row['status']}'. Only documents Awaiting Review can be annotated."
+            ]);
             exit();
         }
 
@@ -294,6 +322,27 @@ switch ($action) {
         $doc_id = (int)($input['document_id'] ?? 0);
         if (!$doc_id) {
             echo json_encode(['success' => false, 'error' => 'Missing document ID.']);
+            exit();
+        }
+
+        // Enforce immutable audit history: ONLY documents currently 'Awaiting Review' can be annotated/edited
+        $stmt_status = $conn->prepare("SELECT status FROM documents WHERE document_id = ?");
+        $stmt_status->bind_param("i", $doc_id);
+        $stmt_status->execute();
+        $doc_row = $stmt_status->get_result()->fetch_assoc();
+        $stmt_status->close();
+
+        if (!$doc_row) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'error' => 'Document not found.']);
+            exit();
+        }
+        if ($doc_row['status'] !== 'Awaiting Review') {
+            http_response_code(403);
+            echo json_encode([
+                'success' => false,
+                'error' => "Annotations are locked (read-only) because this document's status is '{$doc_row['status']}'. Only documents Awaiting Review can be annotated."
+            ]);
             exit();
         }
         $stmt = $conn->prepare("DELETE FROM document_annotations WHERE document_id = ?");

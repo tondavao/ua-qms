@@ -186,8 +186,8 @@ ua_qms_seed_default_units($conn);
         window.CURRENT_USER_ID = <?php echo json_encode($_SESSION['user_id']); ?>;
         window.CURRENT_USER_ROLE = <?php echo json_encode($_SESSION['role']); ?>;
     </script>
-    <script src="../../assets/js/messaging.js" defer></script>
-    <script src="../../assets/js/notifications.js" defer></script>
+    <script src="../../assets/js/messaging.js?v=2.0" defer></script>
+    <script src="../../assets/js/notifications.js?v=2.0" defer></script>
 </head>
 <body class="bg-gray-50 font-sans text-gray-800 flex h-screen overflow-hidden">
 

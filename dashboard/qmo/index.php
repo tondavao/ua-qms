@@ -182,9 +182,9 @@ $stmt->close();
         window.CURRENT_USER_ID = <?php echo json_encode($_SESSION['user_id']); ?>;
         window.CURRENT_USER_ROLE = <?php echo json_encode($_SESSION['role']); ?>;
     </script>
-    <script src="../../assets/js/messaging.js" defer></script>
-    <script src="../../assets/js/notifications.js" defer></script>
-    <script src="../../assets/js/document-editor.js?v=4.0" defer></script>
+    <script src="../../assets/js/messaging.js?v=2.0" defer></script>
+    <script src="../../assets/js/notifications.js?v=2.0" defer></script>
+    <script src="../../assets/js/document-editor.js?v=4.2" defer></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         :root { --ua-maroon: #800000; }

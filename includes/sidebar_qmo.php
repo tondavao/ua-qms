@@ -1647,5 +1647,5 @@ if (document.readyState === 'loading') {
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
-<script src="../../assets/js/custom-select.js?v=1.3" defer></script>
+<script src="../../assets/js/custom-select.js?v=2.1" defer></script>
 <script src="../../assets/js/mfa-settings.js?v=1.0" defer></script>

@@ -111,8 +111,8 @@ if ($result) {
     <link rel="stylesheet" href="../../assets/css/dashboard.css">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="../../assets/js/messaging.js" defer></script>
-    <script src="../../assets/js/notifications.js" defer></script>
+    <script src="../../assets/js/messaging.js?v=2.0" defer></script>
+    <script src="../../assets/js/notifications.js?v=2.0" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         :root {
@@ -177,21 +177,21 @@ if ($result) {
             <div class="flex-1 overflow-auto p-4 md:p-8">
 
                 <!-- Filter Bar -->
-                <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm mb-6 no-print">
-                    <form method="GET" class="flex flex-col xl:flex-row gap-4 items-end w-full">
+                <div class="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm mb-6 no-print">
+                    <form method="GET" class="flex flex-col xl:flex-row gap-3 items-stretch xl:items-end w-full">
                         <!-- Search Input -->
                         <div class="w-full xl:w-48">
-                            <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Search</label>
+                            <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1.5">Search</label>
                             <div class="relative">
-                                <i class="fas fa-search absolute left-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400"></i>
-                                <input type="text" name="search" value="<?php echo htmlspecialchars($search_query); ?>" placeholder="Search history..." class="w-full pl-8 pr-2 py-1.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-xs">
+                                <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
+                                <input type="text" name="search" value="<?php echo htmlspecialchars($search_query); ?>" placeholder="Search history..." class="w-full min-h-[42px] pl-9 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-sm shadow-sm">
                             </div>
                         </div>
 
                         <!-- Document Type Filter -->
-                        <div class="w-full xl:flex-1 min-w-[120px]">
-                            <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Document Type</label>
-                            <select id="dt-select" name="dt" class="w-full px-2 py-1.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-xs bg-white">
+                        <div class="w-full xl:flex-1 min-w-[130px]">
+                            <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1.5">Document Type</label>
+                            <select id="dt-select" name="dt" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-sm bg-white">
                                 <option value="All" <?php echo $selected_dt === 'All' ? 'selected' : ''; ?>>All Types</option>
                                 <?php foreach ($doc_types_list as $dt): ?>
                                     <option value="<?php echo $dt['doc_type_id']; ?>" <?php echo $selected_dt == $dt['doc_type_id'] ? 'selected' : ''; ?>>
@@ -202,9 +202,9 @@ if ($result) {
                         </div>
 
                         <!-- Academic Year Filter -->
-                        <div class="w-full xl:flex-1 min-w-[100px]">
-                            <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Academic Year</label>
-                            <select id="ay-select" name="ay" class="w-full px-2 py-1.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-xs bg-white">
+                        <div class="w-full xl:flex-1 min-w-[120px]">
+                            <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1.5">Academic Year</label>
+                            <select id="ay-select" name="ay" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-sm bg-white">
                                 <option value="All" <?php echo $selected_ay === 'All' ? 'selected' : ''; ?>>All Years</option>
                                 <?php foreach ($academic_years_list as $ay): ?>
                                     <option value="<?php echo htmlspecialchars($ay); ?>" <?php echo $selected_ay === $ay ? 'selected' : ''; ?>>
@@ -215,9 +215,9 @@ if ($result) {
                         </div>
 
                         <!-- Period Filter -->
-                        <div class="w-full xl:flex-1 min-w-[100px]">
-                            <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Period</label>
-                            <select id="sem-select" name="sem" class="w-full px-2 py-1.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-xs bg-white">
+                        <div class="w-full xl:flex-1 min-w-[120px]">
+                            <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1.5">Period</label>
+                            <select id="sem-select" name="sem" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-sm bg-white">
                                 <option value="All" <?php echo $selected_sem === 'All' ? 'selected' : ''; ?>>All Periods</option>
                                 <?php foreach ($semesters_list as $sem): ?>
                                     <option value="<?php echo htmlspecialchars($sem); ?>" <?php echo $selected_sem === $sem ? 'selected' : ''; ?>>
@@ -228,12 +228,12 @@ if ($result) {
                         </div>
 
                         <!-- Action Buttons -->
-                        <div class="flex gap-1.5 shrink-0 mt-2 xl:mt-0 w-full xl:w-auto justify-end">
-                            <a href="compliance_status.php" class="px-3 py-1.5 bg-red-50 text-[#800000] border border-red-200 rounded-lg text-xs font-bold hover:bg-[#800000] hover:text-white transition flex items-center justify-center gap-1 shadow-sm" title="Reset Filters">
-                                <i class="fas fa-redo"></i> Reset
+                        <div class="flex gap-2 shrink-0 mt-1 xl:mt-0 w-full xl:w-auto justify-end">
+                            <a href="compliance_status.php" class="flex-1 sm:flex-none min-h-[42px] px-4 py-2.5 bg-red-50 text-[#800000] border border-red-200 rounded-lg text-sm font-bold hover:bg-[#800000] hover:text-white transition flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap" title="Reset Filters">
+                                <i class="fas fa-redo text-xs"></i> Reset
                             </a>
-                            <button type="submit" class="px-3 py-1.5 bg-[#800000] text-white rounded-lg text-xs font-bold hover:bg-red-900 transition flex items-center justify-center gap-1 shadow-sm">
-                                <i class="fas fa-filter"></i> Apply
+                            <button type="submit" class="flex-1 sm:flex-none min-h-[42px] px-4 py-2.5 bg-[#800000] text-white rounded-lg text-sm font-bold hover:bg-red-900 transition flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap">
+                                <i class="fas fa-filter text-xs"></i> Apply
                             </button>
                         </div>
                     </form>

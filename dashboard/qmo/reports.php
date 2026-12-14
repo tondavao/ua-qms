@@ -173,8 +173,8 @@ $overall_rate = $total_required > 0 ? round(($total_approved / $total_required) 
         window.CURRENT_USER_ID = <?php echo json_encode($_SESSION['user_id']); ?>;
         window.CURRENT_USER_ROLE = <?php echo json_encode($_SESSION['role']); ?>;
     </script>
-    <script src="../../assets/js/messaging.js" defer></script>
-    <script src="../../assets/js/notifications.js" defer></script>
+    <script src="../../assets/js/messaging.js?v=2.0" defer></script>
+    <script src="../../assets/js/notifications.js?v=2.0" defer></script>
     <style>
         :root { --ua-maroon: #800000; }
         .bg-ua-maroon { background-color: var(--ua-maroon); }
@@ -420,12 +420,12 @@ $overall_rate = $total_required > 0 ? round(($total_approved / $total_required) 
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="flex gap-1.5 shrink-0">
-                        <a href="reports.php" class="px-3 py-1.5 bg-red-50 text-[#800000] border border-red-200 rounded-lg text-xs font-bold hover:bg-[#800000] hover:text-white transition flex items-center justify-center gap-1 shadow-sm" title="Reset Filters">
-                            <i class="fas fa-redo"></i> Reset
+                    <div class="flex gap-2 shrink-0">
+                        <a href="reports.php" class="flex-1 sm:flex-none min-h-[42px] px-4 py-2.5 bg-red-50 text-[#800000] border border-red-200 rounded-lg text-sm font-bold hover:bg-[#800000] hover:text-white transition flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap" title="Reset Filters">
+                            <i class="fas fa-redo text-xs"></i> Reset
                         </a>
-                        <button type="submit" class="px-3 py-1.5 bg-[#800000] text-white rounded-lg text-xs font-bold hover:bg-red-900 transition flex items-center justify-center gap-1 shadow-sm">
-                            <i class="fas fa-filter"></i> Apply
+                        <button type="submit" class="flex-1 sm:flex-none min-h-[42px] px-4 py-2.5 bg-[#800000] text-white rounded-lg text-sm font-bold hover:bg-red-900 transition flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap">
+                            <i class="fas fa-filter text-xs"></i> Apply
                         </button>
                     </div>
                 </form>
@@ -433,14 +433,14 @@ $overall_rate = $total_required > 0 ? round(($total_approved / $total_required) 
 
             <!-- Report Card -->
             <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                <div class="p-4 border-b border-gray-200 flex justify-between items-center no-print">
+                <div class="p-4 border-b border-gray-200 flex flex-wrap justify-between items-center gap-3 no-print">
                     <h3 class="font-bold text-gray-800 flex items-center gap-2"><i class="fas fa-file-invoice text-ua-maroon"></i> Submissions Table</h3>
-                    <div class="flex gap-2">
-                        <button onclick="exportCSV()" class="bg-red-50 border border-red-200 text-[#800000] px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-[#800000] hover:text-white flex items-center gap-1.5 transition shadow-sm">
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="exportCSV()" class="min-h-[40px] bg-red-50 border border-red-200 text-[#800000] px-4 py-2 rounded-lg text-sm font-bold hover:bg-[#800000] hover:text-white flex items-center gap-1.5 transition shadow-sm whitespace-nowrap">
                             <i class="fas fa-file-csv text-sm"></i> Export CSV
                         </button>
-                        <button onclick="window.print()" class="bg-[#800000] text-white px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-red-900 flex items-center gap-1.5 transition shadow-sm">
-                            <i class="fas fa-print"></i> Print Report
+                        <button onclick="window.print()" class="min-h-[40px] bg-[#800000] text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-red-900 flex items-center gap-1.5 transition shadow-sm whitespace-nowrap">
+                            <i class="fas fa-print text-xs"></i> Print Report
                         </button>
                     </div>
                 </div>

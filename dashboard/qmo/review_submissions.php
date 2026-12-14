@@ -11,6 +11,76 @@ function h($value) {
 }
 
 /**
+ * Analyze saved document_annotations JSON to determine whether unresolved revision/error
+ * markups exist (which lock Approve Document) and generate a clean remarks summary.
+ */
+function ua_qms_analyze_annotations($annotations_json) {
+    $stats = [
+        'blockingCount' => 0,
+        'approvedCount' => 0,
+        'totalCount'    => 0,
+        'yellowCount'   => 0,
+        'redCount'      => 0,
+        'strikeCount'   => 0,
+        'pinCount'      => 0,
+        'penCount'      => 0,
+        'generalCount'  => 0,
+        'autoSummary'   => '',
+    ];
+    if (!$annotations_json) {
+        return $stats;
+    }
+    $parsed = is_string($annotations_json) ? json_decode($annotations_json, true) : $annotations_json;
+    if (!is_array($parsed)) {
+        return $stats;
+    }
+
+    $visualItems = is_array($parsed['visualItems'] ?? null) ? $parsed['visualItems'] : [];
+    $comments = is_array($parsed['comments'] ?? null) ? $parsed['comments'] : [];
+    $pinnedIds = [];
+
+    foreach ($visualItems as $v) {
+        $type = $v['type'] ?? '';
+        if ($type === 'highlight') {
+            $color = $v['color'] ?? 'yellow';
+            if ($color === 'green') $stats['approvedCount']++;
+            elseif ($color === 'red') $stats['redCount']++;
+            else $stats['yellowCount']++;
+        } elseif ($type === 'strike') {
+            $stats['strikeCount']++;
+        } elseif ($type === 'note') {
+            $stats['pinCount']++;
+            if (isset($v['id'])) $pinnedIds[(string)$v['id']] = true;
+        } elseif ($type === 'pen') {
+            $stats['penCount']++;
+        }
+    }
+
+    foreach ($comments as $c) {
+        $cid = isset($c['id']) ? (string)$c['id'] : '';
+        if ($cid === '' || !isset($pinnedIds[$cid])) {
+            $stats['generalCount']++;
+        }
+    }
+
+    $stats['blockingCount'] = $stats['yellowCount'] + $stats['redCount'] + $stats['strikeCount'] + $stats['pinCount'] + $stats['penCount'] + $stats['generalCount'];
+    $stats['totalCount'] = $stats['blockingCount'] + $stats['approvedCount'];
+
+    $parts = [];
+    if ($stats['yellowCount']) $parts[] = $stats['yellowCount'] . ' Needs Revision';
+    if ($stats['redCount']) $parts[] = $stats['redCount'] . ' Error / Remove';
+    if ($stats['strikeCount']) $parts[] = $stats['strikeCount'] . ' Cross-Out' . ($stats['strikeCount'] === 1 ? '' : 's');
+    if ($stats['pinCount']) $parts[] = $stats['pinCount'] . ' Pinned Note' . ($stats['pinCount'] === 1 ? '' : 's');
+    if ($stats['penCount']) $parts[] = $stats['penCount'] . ' Drawing' . ($stats['penCount'] === 1 ? '' : 's');
+    if ($stats['generalCount']) $parts[] = $stats['generalCount'] . ' General Note' . ($stats['generalCount'] === 1 ? '' : 's');
+
+    if ($stats['blockingCount'] > 0) {
+        $stats['autoSummary'] = 'Please address the attached page annotations (' . implode(', ', $parts) . '). Open "Annotations" to view the exact marked sections and instructions.';
+    }
+    return $stats;
+}
+
+/**
  * Helper function to trigger a notification
  */
 function triggerNotification($user_id, $title, $message, $conn, $type = 'System') {
@@ -207,6 +277,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     
     if (!$doc_id) {
         $message = "Error: No document selected for review.";
+    } elseif (!in_array($action, ['approve', 'revision'], true)) {
+        $message = "Error: Invalid review action.";
     } else {
         // Verify current status is 'Awaiting Review'
         $sql_check = "SELECT status FROM documents WHERE document_id = ?";
@@ -216,9 +288,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $curr_status = $stmt_check->get_result()->fetch_assoc()['status'] ?? '';
         $stmt_check->close();
 
+        // Inspect saved annotations to enforce Smart Approve Lock & auto-remarks fallback
+        $ann_json_for_review = null;
+        $stmt_ann_chk = $conn->prepare("SELECT annotations_json FROM document_annotations WHERE document_id = ?");
+        if ($stmt_ann_chk) {
+            $stmt_ann_chk->bind_param("i", $doc_id);
+            $stmt_ann_chk->execute();
+            $ann_row_chk = $stmt_ann_chk->get_result()->fetch_assoc();
+            $ann_json_for_review = $ann_row_chk['annotations_json'] ?? null;
+            $stmt_ann_chk->close();
+        }
+        $review_ann_stats = ua_qms_analyze_annotations($ann_json_for_review);
+
         if ($curr_status !== 'Awaiting Review') {
             $message = "Error: This document cannot be reviewed because its current status is '" . $curr_status . "'.";
+        } elseif ($action === 'approve' && $review_ann_stats['blockingCount'] > 0) {
+            $message = "Error: Cannot approve this document while revision or error annotations exist (" . $review_ann_stats['blockingCount'] . " active). Clear those markups or click Request Revisions instead.";
+        } elseif ($action === 'revision' && trim($remarks) === '' && $review_ann_stats['blockingCount'] === 0) {
+            $message = "Error: Please provide review remarks explaining what needs revision.";
         } else {
+            if ($action === 'revision' && trim($remarks) === '' && $review_ann_stats['autoSummary'] !== '') {
+                $remarks = $review_ann_stats['autoSummary'];
+            }
             $status = ($action === 'approve') ? 'Approved' : 'Revision';
             
             // Update document status
@@ -393,14 +484,16 @@ while ($row = $result_queue->fetch_assoc()) {
 
 $versions_list = [];
 $selected_doc_annotation = null;
+$selected_doc_ann_stats = ua_qms_analyze_annotations(null);
 if ($selected_doc) {
-    $stmt_ann = $conn->prepare("SELECT annotation_id, editor_mode, updated_at FROM document_annotations WHERE document_id = ?");
+    $stmt_ann = $conn->prepare("SELECT annotation_id, annotations_json, editor_mode, updated_at FROM document_annotations WHERE document_id = ?");
     if ($stmt_ann) {
         $stmt_ann->bind_param("i", $selected_doc['document_id']);
         $stmt_ann->execute();
         $selected_doc_annotation = $stmt_ann->get_result()->fetch_assoc();
         $stmt_ann->close();
     }
+    $selected_doc_ann_stats = ua_qms_analyze_annotations($selected_doc_annotation['annotations_json'] ?? null);
 
     $sql_versions = "
         SELECT d.*, dr.remarks, dr.reviewed_at,
@@ -448,11 +541,11 @@ $has_selected_id = isset($_GET['id']);
         window.CURRENT_USER_ID = <?php echo json_encode($_SESSION['user_id']); ?>;
         window.CURRENT_USER_ROLE = <?php echo json_encode($_SESSION['role']); ?>;
     </script>
-    <script src="../../assets/js/messaging.js" defer></script>
-    <script src="../../assets/js/notifications.js" defer></script>
+    <script src="../../assets/js/messaging.js?v=2.0" defer></script>
+    <script src="../../assets/js/notifications.js?v=2.0" defer></script>
     <link rel="stylesheet" href="../../assets/css/file-viewer.css">
     <script src="../../assets/js/file-viewer.js" defer></script>
-    <script src="../../assets/js/document-editor.js?v=4.0" defer></script>
+    <script src="../../assets/js/document-editor.js?v=4.2" defer></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
@@ -549,15 +642,15 @@ $has_selected_id = isset($_GET['id']);
         <!-- Main Content -->
         <main class="flex-1 flex flex-col overflow-hidden">
             <!-- Topbar -->
-            <header class="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-8 flex-shrink-0 no-print">
-                <div class="flex items-center gap-4">
-                    <div>
-                        <h1 class="text-lg font-bold text-gray-900 leading-tight">Submissions</h1>
+            <header class="h-20 bg-white border-b border-gray-200 flex items-center justify-between px-4 md:px-8 flex-shrink-0 no-print">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="min-w-0">
+                        <h1 class="text-base md:text-lg font-bold text-gray-900 leading-tight truncate">Submissions</h1>
                     </div>
                 </div>
-                <div class="flex items-center gap-6">
+                <div class="flex items-center gap-2 sm:gap-6 flex-shrink-0">
                     <!-- Clock -->
-                    <div id="clock" class="text-sm text-gray-500 font-medium"></div>
+                    <div id="clock" class="hidden sm:block text-sm text-gray-500 font-medium"></div>
                     <div class="flex items-center gap-2">
                         <!-- Message Inbox -->
                         <button id="inbox-btn" class="relative p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition">
@@ -603,27 +696,27 @@ $has_selected_id = isset($_GET['id']);
 
 
 
-            <div class="flex-1 overflow-y-auto xl:overflow-hidden flex flex-col p-4 md:p-6 min-h-0">
-                <div class="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6 no-print">
-                    <div class="bg-white border border-gray-200 rounded-lg p-5">
-                        <p class="text-sm font-medium text-gray-500">Total Submissions</p>
-                        <p class="mt-2 text-3xl font-bold text-gray-900"><?php echo (int)$submission_stats['total']; ?></p>
-                        <p class="mt-2 text-xs text-gray-500">All submissions in this period</p>
+            <div class="flex-1 overflow-y-auto xl:overflow-hidden flex flex-col p-3 sm:p-4 md:p-6 min-h-0">
+                <div class="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-6 no-print">
+                    <div class="bg-white border border-gray-200 rounded-lg p-3.5 sm:p-5">
+                        <p class="text-xs sm:text-sm font-medium text-gray-500">Total Submissions</p>
+                        <p class="mt-1.5 sm:mt-2 text-2xl sm:text-3xl font-bold text-gray-900"><?php echo (int)$submission_stats['total']; ?></p>
+                        <p class="mt-1 sm:mt-2 text-[11px] sm:text-xs text-gray-500">All submissions in this period</p>
                     </div>
-                    <div class="bg-white border border-gray-200 rounded-lg p-5">
-                        <p class="text-sm font-medium text-gray-500">Awaiting Review</p>
-                        <p class="mt-2 text-3xl font-bold text-orange-600"><?php echo (int)$submission_stats['pending']; ?></p>
-                        <p class="mt-2 text-xs text-gray-500">Pending QMO validation</p>
+                    <div class="bg-white border border-gray-200 rounded-lg p-3.5 sm:p-5">
+                        <p class="text-xs sm:text-sm font-medium text-gray-500">Awaiting Review</p>
+                        <p class="mt-1.5 sm:mt-2 text-2xl sm:text-3xl font-bold text-orange-600"><?php echo (int)$submission_stats['pending']; ?></p>
+                        <p class="mt-1 sm:mt-2 text-[11px] sm:text-xs text-gray-500">Pending QMO validation</p>
                     </div>
-                    <div class="bg-white border border-gray-200 rounded-lg p-5">
-                        <p class="text-sm font-medium text-gray-500">Approved</p>
-                        <p class="mt-2 text-3xl font-bold text-green-700"><?php echo (int)$submission_stats['approved']; ?></p>
-                        <p class="mt-2 text-xs text-gray-500">Successfully validated and archived</p>
+                    <div class="bg-white border border-gray-200 rounded-lg p-3.5 sm:p-5">
+                        <p class="text-xs sm:text-sm font-medium text-gray-500">Approved</p>
+                        <p class="mt-1.5 sm:mt-2 text-2xl sm:text-3xl font-bold text-green-700"><?php echo (int)$submission_stats['approved']; ?></p>
+                        <p class="mt-1 sm:mt-2 text-[11px] sm:text-xs text-gray-500">Successfully validated and archived</p>
                     </div>
-                    <div class="bg-white border border-gray-200 rounded-lg p-5">
-                        <p class="text-sm font-medium text-gray-500">Needs Revision</p>
-                        <p class="mt-2 text-3xl font-bold text-[#800000]"><?php echo (int)$submission_stats['revision']; ?></p>
-                        <p class="mt-2 text-xs text-gray-500">Returned to units for modifications</p>
+                    <div class="bg-white border border-gray-200 rounded-lg p-3.5 sm:p-5">
+                        <p class="text-xs sm:text-sm font-medium text-gray-500">Needs Revision</p>
+                        <p class="mt-1.5 sm:mt-2 text-2xl sm:text-3xl font-bold text-[#800000]"><?php echo (int)$submission_stats['revision']; ?></p>
+                        <p class="mt-1 sm:mt-2 text-[11px] sm:text-xs text-gray-500">Returned to units for modifications</p>
                     </div>
                 </div>
 
@@ -720,116 +813,130 @@ $has_selected_id = isset($_GET['id']);
                 </div>
 
                 <!-- Details Panel -->
-                <div class="flex-grow md:flex-1 bg-white rounded-lg shadow-sm border border-gray-200 flex flex-col overflow-hidden min-h-[500px] xl:h-auto xl:min-h-0 <?php echo $has_selected_id ? 'flex' : 'hidden xl:flex'; ?>">
+                <div class="flex-grow md:flex-1 bg-white rounded-lg shadow-sm border border-gray-200 flex flex-col xl:overflow-hidden xl:h-auto xl:min-h-0 <?php echo $has_selected_id ? 'flex' : 'hidden xl:flex'; ?>">
                     <?php if ($has_selected_id): ?>
-                        <div class="xl:hidden px-6 pt-4 bg-gray-50 flex-shrink-0">
-                            <a href="review_submissions.php" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#800000] hover:text-red-900 transition-colors uppercase tracking-wider">
+                        <div class="xl:hidden px-4 sm:px-6 pt-3.5 bg-gray-50 flex-shrink-0">
+                            <a href="review_submissions.php" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#800000] hover:text-red-900 transition-colors uppercase tracking-wider py-1">
                                 <i class="fas fa-chevron-left text-[10px]"></i> Back to Queue
                             </a>
                         </div>
                     <?php endif; ?>
-                    <div class="p-6 border-b border-gray-200 bg-gray-50">
-                        <h2 class="text-xl font-bold text-gray-900">Document Details</h2>
-                        <p class="text-sm text-gray-500 mt-1">Review and approve or request revisions</p>
+                    <div class="p-4 sm:p-6 border-b border-gray-200 bg-gray-50">
+                        <h2 class="text-lg sm:text-xl font-bold text-gray-900">Document Details</h2>
+                        <p class="text-xs sm:text-sm text-gray-500 mt-1">Review and approve or request revisions</p>
                     </div>
                     
-                    <div class="flex-1 overflow-y-auto p-6">
+                    <div class="flex-1 xl:overflow-y-auto p-4 sm:p-6">
                         <?php if ($selected_doc): ?>
-                            <div class="space-y-8">
+                            <div class="space-y-6 sm:space-y-8">
                                 <!-- Document Info Card -->
-                                <div class="bg-gray-50 rounded-xl p-6 border border-gray-200">
-                                    <div class="flex flex-col sm:flex-row justify-between items-start gap-4 mb-6">
-                                        <div>
-                                            <span class="px-3 py-1 bg-blue-100 text-blue-700 text-xs font-bold rounded-full uppercase tracking-wider mb-2 inline-block">
+                                <div class="bg-gray-50 rounded-xl p-4 sm:p-6 border border-gray-200">
+                                    <div class="flex flex-col sm:flex-row justify-between items-start gap-3 sm:gap-4 mb-5 sm:mb-6">
+                                        <div class="min-w-0 w-full sm:w-auto">
+                                            <span class="px-3 py-1 bg-blue-100 text-blue-700 text-[11px] sm:text-xs font-bold rounded-full uppercase tracking-wider mb-2 inline-block break-words max-w-full">
                                                 <?php echo htmlspecialchars(($selected_doc['doc_type_desc'] ?? 'Quality Document') . ' (' . $selected_doc['doc_code'] . ')'); ?>
                                             </span>
-                                            <h3 class="text-xl sm:text-2xl font-bold text-gray-900 leading-tight"><?php echo htmlspecialchars($selected_doc['office_name']); ?></h3>
+                                            <h3 class="text-lg sm:text-2xl font-bold text-gray-900 leading-tight break-words"><?php echo htmlspecialchars($selected_doc['office_name']); ?></h3>
                                         </div>
-                                        <div class="text-left sm:text-right flex-shrink-0">
-                                            <p class="text-xs font-bold text-gray-400 uppercase">Submitted By</p>
-                                            <p class="font-bold text-gray-900"><?php echo htmlspecialchars($selected_doc['submitter_name'] ?? 'Unit Head'); ?></p>
+                                        <div class="text-left sm:text-right flex-shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-200">
+                                            <p class="text-[11px] font-bold text-gray-400 uppercase">Submitted By</p>
+                                            <p class="text-sm sm:text-base font-bold text-gray-900 break-words"><?php echo htmlspecialchars($selected_doc['submitter_name'] ?? 'Unit Head'); ?></p>
                                             <p class="text-xs text-gray-500"><?php echo date('F d, Y h:i A', strtotime($selected_doc['submitted_at'])); ?></p>
                                         </div>
                                     </div>
 
-                                    <div class="flex items-center gap-4 p-4 bg-white rounded-lg border border-gray-200 group hover:border-[#800000] transition-colors">
-                                        <div class="w-12 h-12 bg-red-50 rounded-lg flex items-center justify-center text-red-600">
-                                            <i data-lucide="file-text" class="w-6 h-6"></i>
+                                    <div class="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-3.5 sm:p-4 bg-white rounded-lg border border-gray-200 group hover:border-[#800000] transition-colors">
+                                        <div class="flex items-start sm:items-center gap-3 flex-1 min-w-0">
+                                            <div class="w-11 h-11 sm:w-12 sm:h-12 bg-red-50 rounded-lg flex items-center justify-center text-red-600 flex-shrink-0">
+                                                <i data-lucide="file-text" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+                                            </div>
+                                            <div class="flex-1 min-w-0">
+                                                <p class="text-sm font-bold text-gray-900 break-words leading-snug"><?php echo htmlspecialchars($selected_doc['file_name']); ?> <?php if(isset($selected_doc['version_number']) && $selected_doc['version_number'] > 1) echo '<span class="bg-[#800000] text-white text-[10px] font-bold px-2 py-0.5 rounded-md ml-1 inline-block shadow-sm border border-red-900"><i class="fas fa-code-branch mr-1"></i>Revision '.$selected_doc['version_number'].'</span>'; ?></p>
+                                                <p class="text-xs text-gray-500 flex items-center gap-2 flex-wrap mt-1">
+                                                    <span>Preview or annotate document pages for revision feedback</span>
+                                                    <span id="qmo-edits-saved-badge" class="<?php echo $selected_doc_annotation ? 'inline-flex' : 'hidden'; ?> items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold">
+                                                        <i class="fas fa-highlighter text-[9px]"></i> Annotated
+                                                    </span>
+                                                </p>
+                                            </div>
                                         </div>
-                                        <div class="flex-1 min-w-0">
-                                            <p class="text-sm font-bold text-gray-900 truncate"><?php echo htmlspecialchars($selected_doc['file_name']); ?> <?php if(isset($selected_doc['version_number']) && $selected_doc['version_number'] > 1) echo '<span class="bg-[#800000] text-white text-[10px] font-bold px-2 py-0.5 rounded-md ml-2 shadow-sm border border-red-900"><i class="fas fa-code-branch mr-1"></i>Revision '.$selected_doc['version_number'].'</span>'; ?></p>
-                                            <p class="text-xs text-gray-500 flex items-center gap-2 flex-wrap">
-                                                <span>Click to preview or annotate document pages for revision feedback</span>
-                                                <span id="qmo-edits-saved-badge" class="<?php echo $selected_doc_annotation ? 'inline-flex' : 'hidden'; ?> items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold">
-                                                    <i class="fas fa-highlighter text-[9px]"></i> Annotated
-                                                </span>
-                                            </p>
-                                        </div>
-                                        <div class="flex flex-col sm:flex-row gap-2">
-                                            <button type="button" onclick="openDocumentEditor(<?php echo (int)$selected_doc['document_id']; ?>, 'edit', function(res) { var b = document.getElementById('qmo-edits-saved-badge'); if (b) { if (res && res.cleared) { b.classList.add('hidden'); b.classList.remove('inline-flex'); } else { b.classList.remove('hidden'); b.classList.add('inline-flex'); } } })"
-                                                    class="px-4 py-2 bg-amber-50 text-[#800000] border border-amber-300 text-xs font-bold rounded-lg hover:bg-amber-100 transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
-                                                    title="Open Page Annotator to highlight and pin revision notes">
-                                                <i class="fas fa-highlighter text-[10px]"></i> ANNOTATE
-                                            </button>
+                                        <div class="grid grid-cols-2 sm:flex sm:flex-row gap-2 w-full sm:w-auto flex-shrink-0">
+                                            <?php if ($selected_doc['status'] === 'Awaiting Review'): ?>
+                                                <button type="button" onclick="openSelectedDocAnnotator(<?php echo (int)$selected_doc['document_id']; ?>)"
+                                                        class="px-4 py-2.5 min-h-[40px] bg-amber-50 text-[#800000] border border-amber-300 text-xs sm:text-sm font-bold rounded-lg hover:bg-amber-100 transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                                                        title="Open Page Annotator to highlight and pin revision notes">
+                                                    <i class="fas fa-highlighter text-xs"></i> ANNOTATE
+                                                </button>
+                                            <?php elseif ($selected_doc_annotation): ?>
+                                                <button type="button" onclick="openDocumentEditor(<?php echo (int)$selected_doc['document_id']; ?>, 'view')"
+                                                        class="px-4 py-2.5 min-h-[40px] bg-amber-50 text-amber-900 border border-amber-300 text-xs sm:text-sm font-bold rounded-lg hover:bg-amber-100 transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                                                        title="View saved annotations (Read-only)">
+                                                    <i class="fas fa-highlighter text-xs"></i> VIEW ANNOTATIONS
+                                                </button>
+                                            <?php endif; ?>
                                             <button onclick="openFileViewer('<?php echo htmlspecialchars($selected_doc['file_path']); ?>', '<?php echo htmlspecialchars($selected_doc['file_name']); ?>')" 
-                                                    class="px-4 py-2 bg-[#800000] text-white border border-[#800000] text-xs font-bold rounded-lg hover:bg-red-950 transition-all inline-flex items-center justify-center gap-1 whitespace-nowrap">
-                                                <i class="fas fa-eye text-[10px]"></i> PREVIEW
+                                                    class="px-4 py-2.5 min-h-[40px] bg-[#800000] text-white border border-[#800000] text-xs sm:text-sm font-bold rounded-lg hover:bg-red-950 transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap <?php echo ($selected_doc['status'] !== 'Awaiting Review' && !$selected_doc_annotation) ? 'col-span-2' : ''; ?>">
+                                                <i class="fas fa-eye text-xs"></i> PREVIEW
                                             </button>
                                         </div>
                                     </div>
                                 </div>
 
                                 <!-- Version History Timeline -->
-                                <div class="bg-white rounded-xl border border-gray-200 p-6">
+                                <div class="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
                                     <h4 class="text-xs font-bold text-gray-500 uppercase mb-4 flex items-center gap-2">
                                         <i class="fas fa-history text-[#800000]"></i> Submission Revision History
                                     </h4>
-                                    <div class="space-y-4">
+                                    <div class="space-y-3 sm:space-y-4">
                                         <?php foreach ($versions_list as $ver): ?>
-                                            <div class="flex items-start gap-4 p-3.5 bg-gray-50/50 hover:bg-gray-50 border border-gray-150 rounded-xl transition">
-                                                <!-- Revision indicator badge -->
-                                                <div class="flex-shrink-0 flex flex-col items-center justify-center w-12 h-12 rounded-lg <?php echo ($selected_doc['document_id'] == $ver['document_id']) ? 'bg-red-50 text-[#800000] border border-red-200' : 'bg-gray-100 text-gray-500 border border-gray-200'; ?> font-bold shadow-sm">
-                                                    <span class="text-[10px] uppercase text-gray-400 font-bold leading-none">Rev</span>
-                                                    <span class="text-lg leading-none mt-0.5"><?php echo (int)($ver['version_number'] ?: 1); ?></span>
-                                                </div>
-                                                
-                                                <div class="flex-1 min-w-0">
-                                                    <div class="flex items-center gap-2 flex-wrap mb-1">
-                                                        <p class="text-sm font-bold text-gray-900 truncate max-w-[200px] sm:max-w-[300px] md:max-w-[400px]"><?php echo htmlspecialchars($ver['file_name']); ?></p>
-                                                        <div>
-                                                            <?php if ($ver['status'] === 'Approved'): ?>
-                                                                <span class="bg-green-50 text-green-700 border border-green-200 text-[9px] font-bold px-2 py-0.5 rounded-full shadow-sm"><i class="fas fa-check-circle mr-0.5"></i> Approved</span>
-                                                            <?php elseif ($ver['status'] === 'Revision'): ?>
-                                                                <span class="bg-red-50 text-[#800000] border border-red-200 text-[9px] font-bold px-2 py-0.5 rounded-full shadow-sm"><i class="fas fa-exclamation-circle mr-0.5"></i> Revision Requested</span>
-                                                            <?php elseif ($ver['status'] === 'Awaiting Review'): ?>
-                                                                <span class="bg-orange-50 text-orange-700 border border-orange-200 text-[9px] font-bold px-2 py-0.5 rounded-full shadow-sm"><i class="fas fa-clock mr-0.5"></i> Awaiting Review</span>
-                                                            <?php elseif ($ver['status'] === 'Archived'): ?>
-                                                                <span class="bg-gray-100 text-gray-500 border border-gray-200 text-[9px] font-bold px-2 py-0.5 rounded-full shadow-sm"><i class="fas fa-archive mr-0.5"></i> Archived (Superseded)</span>
-                                                            <?php else: ?>
-                                                                <span class="bg-gray-50 text-gray-500 border border-gray-200 text-[9px] font-bold px-2 py-0.5 rounded-full shadow-sm"><?php echo htmlspecialchars($ver['status']); ?></span>
-                                                            <?php endif; ?>
-                                                        </div>
+                                            <div class="flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4 p-3.5 bg-gray-50/50 hover:bg-gray-50 border border-gray-200 rounded-xl transition">
+                                                <div class="flex items-start gap-3 flex-1 min-w-0">
+                                                    <!-- Revision indicator badge -->
+                                                    <div class="flex-shrink-0 flex flex-col items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-lg <?php echo ($selected_doc['document_id'] == $ver['document_id']) ? 'bg-red-50 text-[#800000] border border-red-200' : 'bg-gray-100 text-gray-500 border border-gray-200'; ?> font-bold shadow-sm">
+                                                        <span class="text-[10px] uppercase text-gray-400 font-bold leading-none">Rev</span>
+                                                        <span class="text-base sm:text-lg leading-none mt-0.5"><?php echo (int)($ver['version_number'] ?: 1); ?></span>
                                                     </div>
-                                                    <p class="text-xs text-gray-500">Submitted: <?php echo date('M d, Y h:i A', strtotime($ver['submitted_at'])); ?></p>
                                                     
-                                                    <?php if (!empty($ver['remarks'])): ?>
-                                                        <div class="mt-2 text-xs bg-white border border-gray-150 p-2.5 rounded-lg text-gray-600 flex items-start gap-1.5 shadow-sm">
-                                                            <i class="fas fa-comment-dots text-gray-400 mt-0.5"></i>
-                                                            <span><strong>Review Comments:</strong> <?php echo htmlspecialchars($ver['remarks']); ?></span>
+                                                    <div class="flex-1 min-w-0">
+                                                        <div class="flex items-center gap-2 flex-wrap mb-1">
+                                                            <p class="text-sm font-bold text-gray-900 break-words leading-snug"><?php echo htmlspecialchars($ver['file_name']); ?></p>
+                                                            <div class="flex-shrink-0">
+                                                                <?php if ($ver['status'] === 'Approved'): ?>
+                                                                    <span class="bg-green-50 text-green-700 border border-green-200 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm"><i class="fas fa-check-circle mr-0.5"></i> Approved</span>
+                                                                <?php elseif ($ver['status'] === 'Revision'): ?>
+                                                                    <span class="bg-red-50 text-[#800000] border border-red-200 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm"><i class="fas fa-exclamation-circle mr-0.5"></i> Revision Requested</span>
+                                                                <?php elseif ($ver['status'] === 'Awaiting Review'): ?>
+                                                                    <span class="bg-orange-50 text-orange-700 border border-orange-200 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm"><i class="fas fa-clock mr-0.5"></i> Awaiting Review</span>
+                                                                <?php elseif ($ver['status'] === 'Archived'): ?>
+                                                                    <span class="bg-gray-100 text-gray-500 border border-gray-200 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm"><i class="fas fa-archive mr-0.5"></i> Archived (Superseded)</span>
+                                                                <?php else: ?>
+                                                                    <span class="bg-gray-50 text-gray-500 border border-gray-200 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm"><?php echo htmlspecialchars($ver['status']); ?></span>
+                                                                <?php endif; ?>
+                                                            </div>
                                                         </div>
-                                                    <?php endif; ?>
+                                                        <p class="text-xs text-gray-500">Submitted: <?php echo date('M d, Y h:i A', strtotime($ver['submitted_at'])); ?></p>
+                                                        
+                                                        <?php if (!empty($ver['remarks'])): ?>
+                                                            <div class="mt-2 text-xs bg-white border border-gray-200 p-2.5 rounded-lg text-gray-600 flex items-start gap-1.5 shadow-sm break-words">
+                                                                <i class="fas fa-comment-dots text-gray-400 mt-0.5 flex-shrink-0"></i>
+                                                                <span><strong>Review Comments:</strong> <?php echo htmlspecialchars($ver['remarks']); ?></span>
+                                                            </div>
+                                                        <?php endif; ?>
+                                                    </div>
                                                 </div>
                                                 
-                                                <div class="flex-shrink-0 flex items-center gap-1">
+                                                <div class="flex-shrink-0 flex items-center justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100">
                                                     <?php if (!empty($ver['has_edits'])): ?>
-                                                        <button type="button" onclick="openDocumentEditor(<?php echo (int)$ver['document_id']; ?>, 'edit')"
-                                                                class="p-2 text-amber-700 hover:text-[#800000] hover:bg-amber-50 rounded-lg transition" title="View / edit saved highlights">
-                                                            <i class="fas fa-highlighter text-sm"></i>
+                                                        <?php $verEditable = ($ver['status'] === 'Awaiting Review'); ?>
+                                                        <button type="button" onclick="<?php echo $verEditable && $selected_doc && $ver['document_id'] == $selected_doc['document_id'] ? 'openSelectedDocAnnotator(' . (int)$ver['document_id'] . ')' : "openDocumentEditor(" . (int)$ver['document_id'] . ", '" . ($verEditable ? 'edit' : 'view') . "')"; ?>"
+                                                                class="px-3 py-2 text-amber-700 bg-amber-50/70 sm:bg-transparent hover:text-[#800000] hover:bg-amber-50 rounded-lg transition text-xs font-bold inline-flex items-center gap-1.5"
+                                                                title="<?php echo $verEditable ? 'View / edit saved annotations' : 'View saved annotations (Read-only)'; ?>">
+                                                            <i class="fas fa-highlighter text-sm"></i> <span class="sm:hidden"><?php echo $verEditable ? 'Edit Markups' : 'View Markups'; ?></span>
                                                         </button>
                                                     <?php endif; ?>
                                                     <button onclick="openFileViewer('<?php echo htmlspecialchars($ver['file_path']); ?>', '<?php echo htmlspecialchars($ver['file_name']); ?>')" 
-                                                            class="p-2 text-gray-500 hover:text-[#800000] hover:bg-red-50 rounded-lg transition" title="Preview revision">
-                                                        <i class="fas fa-eye text-base"></i>
+                                                            class="px-3 py-2 text-gray-600 bg-gray-100 sm:bg-transparent hover:text-[#800000] hover:bg-red-50 rounded-lg transition text-xs font-bold inline-flex items-center gap-1.5" title="Preview revision">
+                                                        <i class="fas fa-eye text-sm"></i> <span class="sm:hidden">Preview</span>
                                                     </button>
                                                 </div>
                                             </div>
@@ -839,21 +946,38 @@ $has_selected_id = isset($_GET['id']);
 
                                 <!-- Review Form -->
                                 <?php if ($selected_doc['status'] === 'Awaiting Review'): ?>
-                                <div>
+                                <?php $hasBlockingMarkups = ($selected_doc_ann_stats['blockingCount'] > 0); ?>
+                                <div id="review-form-section">
                                     <label class="block text-xs font-bold text-gray-600 uppercase mb-3">Review Remarks</label>
                                     <form method="POST" id="review-form" class="space-y-4">
                                         <input type="hidden" name="document_id" value="<?php echo $selected_doc['document_id']; ?>">
-                                        <textarea id="reviewRemarks" name="remarks" class="w-full p-4 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none transition-all" 
-                                                  placeholder="Add remarks for the submitter regarding approval or required revisions..." rows="5"></textarea>
+
+                                        <!-- Smart Approve Lock Notice (shown automatically when revision/error markups exist) -->
+                                        <div id="qmo-revision-lock-notice" class="<?php echo $hasBlockingMarkups ? 'flex' : 'hidden'; ?> items-start gap-2.5 p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs">
+                                            <i class="fas fa-lock text-amber-700 mt-0.5 flex-shrink-0"></i>
+                                            <div class="min-w-0 flex-1">
+                                                <p class="font-bold text-amber-900">Approval Locked — Revision Markups Attached</p>
+                                                <p id="qmo-revision-lock-text" class="mt-0.5 text-amber-800">
+                                                    This document has <strong><?php echo (int)$selected_doc_ann_stats['blockingCount']; ?></strong> revision/error markup(s) attached, so <strong>Approve Document</strong> is disabled. Click <strong>Request Revisions</strong> below, or clear the revision markups in the Page Annotator if the document is ready to approve.
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <textarea id="reviewRemarks" name="remarks" data-autofilled="<?php echo $hasBlockingMarkups ? '1' : '0'; ?>" class="w-full p-3.5 sm:p-4 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none transition-all" 
+                                                  placeholder="Add remarks for the submitter regarding approval or required revisions..." rows="4"><?php echo $hasBlockingMarkups ? h($selected_doc_ann_stats['autoSummary']) : ''; ?></textarea>
                                         
-                                        <div class="flex gap-4 pt-2">
-                                            <button type="submit" name="action" value="revision" onclick="document.getElementById('reviewRemarks').required = true;" class="flex-1 px-6 py-4 border-2 border-[#800000] text-[#800000] font-bold rounded-xl hover:bg-red-50 transition-all flex items-center justify-center gap-2">
-                                                <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                                        <div class="flex flex-col sm:flex-row gap-3 sm:gap-4 pt-2">
+                                            <button type="submit" id="btn-request-revisions" name="action" value="revision" onclick="document.getElementById('reviewRemarks').required = true;"
+                                                    class="w-full sm:flex-1 px-5 py-3.5 text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-2 <?php echo $hasBlockingMarkups ? 'bg-[#800000] text-white hover:bg-red-900 shadow-lg border-2 border-[#800000]' : 'border-2 border-[#800000] text-[#800000] hover:bg-red-50'; ?>">
+                                                <i data-lucide="refresh-cw" class="w-4 h-4 sm:w-5 sm:h-5"></i>
                                                 Request Revisions
                                             </button>
-                                            <button type="submit" name="action" value="approve" onclick="document.getElementById('reviewRemarks').required = false;" class="flex-1 px-6 py-4 bg-[#800000] text-white font-bold rounded-xl hover:bg-red-900 transition-all shadow-lg flex items-center justify-center gap-2">
-                                                <i data-lucide="check-circle" class="w-5 h-5"></i>
-                                                Approve Document
+                                            <button type="submit" id="btn-approve-document" name="action" value="approve" <?php echo $hasBlockingMarkups ? 'disabled' : ''; ?>
+                                                    onclick="if (this.disabled) { event.preventDefault(); return false; } document.getElementById('reviewRemarks').required = false;"
+                                                    class="w-full sm:flex-1 px-5 py-3.5 text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-2 <?php echo $hasBlockingMarkups ? 'bg-gray-200 text-gray-500 border border-gray-300 cursor-not-allowed opacity-75' : 'bg-[#800000] text-white hover:bg-red-900 shadow-lg'; ?>"
+                                                    title="<?php echo $hasBlockingMarkups ? 'Disabled while revision/error markups are attached' : 'Approve and catalog this document'; ?>">
+                                                <i class="fas <?php echo $hasBlockingMarkups ? 'fa-lock' : 'fa-check-circle'; ?> text-sm"></i>
+                                                <span>Approve Document</span>
                                             </button>
                                         </div>
                                     </form>
@@ -891,6 +1015,96 @@ $has_selected_id = isset($_GET['id']);
 
     <script src="../../assets/js/scanner-processor.js"></script>
     <script>
+        // Track whether Review Remarks was typed manually by admin vs auto-filled from annotations
+        document.getElementById('reviewRemarks')?.addEventListener('input', function() {
+            this.dataset.autofilled = '0';
+        });
+
+        function syncReviewActionState(res) {
+            if (!res) return;
+            const badge = document.getElementById('qmo-edits-saved-badge');
+            const totalCount = typeof res.totalCount === 'number' ? res.totalCount : (res.cleared ? 0 : 1);
+            const blockingCount = typeof res.blockingCount === 'number' ? res.blockingCount : 0;
+            const autoSummary = typeof res.autoSummary === 'string' ? res.autoSummary : '';
+
+            if (badge) {
+                if (res.cleared || totalCount === 0) {
+                    badge.classList.add('hidden');
+                    badge.classList.remove('inline-flex');
+                } else {
+                    badge.classList.remove('hidden');
+                    badge.classList.add('inline-flex');
+                }
+            }
+
+            const notice = document.getElementById('qmo-revision-lock-notice');
+            const noticeText = document.getElementById('qmo-revision-lock-text');
+            const approveBtn = document.getElementById('btn-approve-document');
+            const revBtn = document.getElementById('btn-request-revisions');
+            const remarksEl = document.getElementById('reviewRemarks');
+
+            const hasBlocking = blockingCount > 0;
+            if (notice) {
+                notice.classList.toggle('hidden', !hasBlocking);
+                notice.classList.toggle('flex', hasBlocking);
+            }
+            if (noticeText && hasBlocking) {
+                noticeText.innerHTML = 'This document has <strong>' + blockingCount + '</strong> revision/error markup(s) attached, so <strong>Approve Document</strong> is disabled. Click <strong>Request Revisions</strong> below, or clear the revision markups in the Page Annotator if the document is ready to approve.';
+            }
+
+            if (approveBtn) {
+                approveBtn.disabled = hasBlocking;
+                approveBtn.title = hasBlocking
+                    ? 'Disabled while revision/error markups are attached'
+                    : 'Approve and catalog this document';
+                if (hasBlocking) {
+                    approveBtn.className = 'w-full sm:flex-1 px-5 py-3.5 text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-2 bg-gray-200 text-gray-500 border border-gray-300 cursor-not-allowed opacity-75';
+                    approveBtn.innerHTML = '<i class="fas fa-lock text-sm"></i><span>Approve Document</span>';
+                } else {
+                    approveBtn.className = 'w-full sm:flex-1 px-5 py-3.5 text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-2 bg-[#800000] text-white hover:bg-red-900 shadow-lg';
+                    approveBtn.innerHTML = '<i class="fas fa-check-circle text-sm"></i><span>Approve Document</span>';
+                }
+            }
+
+            if (revBtn) {
+                revBtn.className = hasBlocking
+                    ? 'w-full sm:flex-1 px-5 py-3.5 text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-2 bg-[#800000] text-white hover:bg-red-900 shadow-lg border-2 border-[#800000]'
+                    : 'w-full sm:flex-1 px-5 py-3.5 text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-2 border-2 border-[#800000] text-[#800000] hover:bg-red-50';
+            }
+
+            // Auto-fill remarks ONLY if empty or previously auto-filled (never overwrite manual admin notes)
+            if (remarksEl) {
+                const isAuto = remarksEl.dataset.autofilled === '1' || remarksEl.value.trim() === '';
+                if (hasBlocking && autoSummary && isAuto) {
+                    remarksEl.value = autoSummary;
+                    remarksEl.dataset.autofilled = '1';
+                } else if (!hasBlocking && remarksEl.dataset.autofilled === '1') {
+                    remarksEl.value = '';
+                    remarksEl.dataset.autofilled = '0';
+                }
+            }
+        }
+
+        function openSelectedDocAnnotator(docId) {
+            openDocumentEditor(docId, 'edit', function(res) {
+                syncReviewActionState(res);
+            }, {
+                onProceedToRevision: function(stats) {
+                    syncReviewActionState(stats);
+                    const formSec = document.getElementById('review-form-section');
+                    const revBtn = document.getElementById('btn-request-revisions');
+                    if (formSec) {
+                        formSec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                    if (revBtn) {
+                        revBtn.focus();
+                        revBtn.classList.add('ring-4', 'ring-amber-400');
+                        setTimeout(() => revBtn.classList.remove('ring-4', 'ring-amber-400'), 2200);
+                    }
+                }
+            });
+        }
+
         function switchQueueTab(tab) {
             const newSec = document.getElementById('queue-section-new');
             const revSec = document.getElementById('queue-section-rev');

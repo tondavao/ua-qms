@@ -36,8 +36,8 @@ if (preg_match_all('/\d{4}/', (string)$active_year, $matches)) {
         window.CURRENT_USER_ID = <?php echo json_encode($_SESSION['user_id']); ?>;
         window.CURRENT_USER_ROLE = <?php echo json_encode($_SESSION['role']); ?>;
     </script>
-    <script src="../../assets/js/messaging.js" defer></script>
-    <script src="../../assets/js/notifications.js" defer></script>
+    <script src="../../assets/js/messaging.js?v=2.0" defer></script>
+    <script src="../../assets/js/notifications.js?v=2.0" defer></script>
     <script src="../../assets/js/universal-file-viewer.js" defer></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
@@ -206,21 +206,21 @@ if (preg_match_all('/\d{4}/', (string)$active_year, $matches)) {
                         </div>
                     </div>
 
-                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5 mb-6 no-print">
-                        <div class="flex flex-col xl:flex-row gap-2 items-end">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-5 mb-6 no-print">
+                        <div class="flex flex-col xl:flex-row gap-3 items-stretch xl:items-end">
                             <!-- Search Input -->
-                            <div class="w-full xl:w-36">
-                                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Search</label>
+                            <div class="w-full xl:w-44">
+                                <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1.5">Search</label>
                                 <div class="relative">
-                                    <i class="fas fa-search absolute left-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400"></i>
-                                    <input type="text" id="search-input" placeholder="Search..." class="w-full pl-8 pr-2 py-1.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-xs">
+                                    <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
+                                    <input type="text" id="search-input" placeholder="Search..." class="w-full min-h-[42px] pl-9 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-sm shadow-sm">
                                 </div>
                             </div>
 
                             <!-- Status Filter -->
-                            <div class="w-full xl:flex-1 min-w-[100px]">
-                                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Status View</label>
-                                <select id="status-filter" class="w-full px-2 py-1.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-xs font-semibold text-gray-700">
+                            <div class="w-full xl:flex-1 min-w-[130px]">
+                                <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1.5">Status View</label>
+                                <select id="status-filter" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-sm font-semibold text-gray-700">
                                     <option value="Approved" selected>Active (Approved)</option>
                                     <option value="Archived">Archived (Superseded)</option>
                                     <option value="All">All Documents</option>
@@ -228,47 +228,47 @@ if (preg_match_all('/\d{4}/', (string)$active_year, $matches)) {
                             </div>
 
                             <!-- Academic Year Filter -->
-                            <div class="w-full xl:flex-1 min-w-[100px]">
-                                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Academic Year</label>
-                                <select id="ay-filter" class="w-full px-2 py-1.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-xs">
+                            <div class="w-full xl:flex-1 min-w-[120px]">
+                                <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1.5">Academic Year</label>
+                                <select id="ay-filter" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-sm">
                                     <option value="">All Years</option>
                                 </select>
                             </div>
 
                             <!-- Period Filter -->
-                            <div class="w-full xl:flex-1 min-w-[100px]">
-                                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Period</label>
-                                <select id="semester-filter" class="w-full px-2 py-1.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-xs">
+                            <div class="w-full xl:flex-1 min-w-[120px]">
+                                <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1.5">Period</label>
+                                <select id="semester-filter" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-sm">
                                     <option value="">All Periods</option>
                                 </select>
                             </div>
 
                             <!-- Office / Unit Filter -->
-                            <div class="w-full xl:flex-1 min-w-[100px]">
-                                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Office / Unit</label>
-                                <select id="office-filter" class="w-full px-2 py-1.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-xs">
+                            <div class="w-full xl:flex-1 min-w-[130px]">
+                                <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1.5">Office / Unit</label>
+                                <select id="office-filter" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-sm">
                                     <option value="">All Offices</option>
                                 </select>
                             </div>
 
                             <!-- Document Type Filter -->
-                            <div class="w-full xl:flex-1 min-w-[100px]">
-                                <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Document Type</label>
-                                <select id="doc-type-filter" class="w-full px-2 py-1.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-xs">
+                            <div class="w-full xl:flex-1 min-w-[130px]">
+                                <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1.5">Document Type</label>
+                                <select id="doc-type-filter" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#800000] focus:border-transparent outline-none text-sm">
                                     <option value="">All Types</option>
                                 </select>
                             </div>
 
                             <!-- Action Buttons -->
-                            <div class="flex gap-1.5 shrink-0 mt-2 xl:mt-0">
-                                <button id="reset-filters-btn" class="px-3 py-1.5 bg-red-50 text-[#800000] border border-red-200 rounded-lg text-xs font-bold hover:bg-[#800000] hover:text-white transition flex items-center justify-center gap-1 shadow-sm" title="Reset Filters">
-                                    <i class="fas fa-redo"></i> Reset
+                            <div class="flex flex-wrap sm:flex-nowrap gap-2 shrink-0 mt-1 xl:mt-0">
+                                <button id="reset-filters-btn" class="flex-1 sm:flex-none min-h-[42px] px-4 py-2.5 bg-red-50 text-[#800000] border border-red-200 rounded-lg text-sm font-bold hover:bg-[#800000] hover:text-white transition flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap" title="Reset Filters">
+                                    <i class="fas fa-redo text-xs"></i> Reset
                                 </button>
-                                <button id="apply-filters-btn" class="px-3 py-1.5 bg-[#800000] text-white rounded-lg text-xs font-bold hover:bg-red-900 transition flex items-center justify-center gap-1 shadow-sm">
-                                    <i class="fas fa-filter"></i> Apply
+                                <button id="apply-filters-btn" class="flex-1 sm:flex-none min-h-[42px] px-4 py-2.5 bg-[#800000] text-white rounded-lg text-sm font-bold hover:bg-red-900 transition flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap">
+                                    <i class="fas fa-filter text-xs"></i> Apply
                                 </button>
-                                <button onclick="window.print()" class="px-3 py-1.5 bg-gray-800 text-white rounded-lg text-xs font-bold hover:bg-black transition flex items-center justify-center gap-1 shadow-sm">
-                                    <i class="fas fa-print"></i> Print
+                                <button onclick="window.print()" class="flex-1 sm:flex-none min-h-[42px] px-4 py-2.5 bg-gray-800 text-white rounded-lg text-sm font-bold hover:bg-black transition flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap">
+                                    <i class="fas fa-print text-xs"></i> Print
                                 </button>
                             </div>
                         </div>

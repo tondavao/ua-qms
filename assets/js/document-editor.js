@@ -182,9 +182,9 @@
 
             .qms-tool-btn {
                 display: inline-flex; align-items: center; gap: 6px;
-                padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 700;
+                padding: 6px 11px; min-height: 36px; border-radius: 8px; font-size: 12px; font-weight: 700;
                 border: 1px solid #d1d5db; background: #ffffff; color: #374151;
-                cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
+                cursor: pointer; transition: all 0.15s ease; white-space: nowrap; flex-shrink: 0;
             }
             .qms-tool-btn:hover { background: #f3f4f6; border-color: #9ca3af; }
             .qms-tool-btn.active { background: #800000; color: #ffffff; border-color: #800000; box-shadow: 0 2px 6px rgba(128, 0, 0, 0.28); }
@@ -192,13 +192,15 @@
 
             .qms-hdr-btn {
                 display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-                padding: 5px 9px; border-radius: 7px; font-size: 11px; font-weight: 700;
+                padding: 6px 10px; min-height: 34px; border-radius: 7px; font-size: 11px; font-weight: 700;
                 background: rgba(255, 255, 255, 0.14); color: #ffffff;
                 border: 1px solid rgba(255, 255, 255, 0.16);
-                cursor: pointer; transition: background 0.15s ease; white-space: nowrap;
+                cursor: pointer; transition: background 0.15s ease; white-space: nowrap; flex-shrink: 0;
             }
             .qms-hdr-btn:hover { background: rgba(255, 255, 255, 0.25); }
             .qms-hdr-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+            .qms-no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+            .qms-no-scrollbar::-webkit-scrollbar { display: none; }
 
             .qms-page-scaler {
                 position: relative;
@@ -378,53 +380,66 @@
         ensureModalDom() {
             if (document.getElementById('qms-doc-editor-modal')) return;
             const html = `
-                <div id="qms-doc-editor-modal" class="fixed inset-0 bg-black/75 z-[10050] hidden items-center justify-center p-2 md:p-4 backdrop-blur-sm">
-                    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-[1460px] h-[95vh] flex flex-col overflow-hidden">
+                <div id="qms-doc-editor-modal" class="fixed inset-0 bg-black/75 z-[10050] hidden items-center justify-center p-0 sm:p-2 md:p-4 backdrop-blur-sm">
+                    <div class="bg-white rounded-none sm:rounded-2xl shadow-2xl w-full max-w-[1460px] h-[100dvh] sm:h-[95vh] flex flex-col overflow-hidden">
                         <!-- Bar 1: Maroon Header -->
-                        <div class="px-3 md:px-5 py-2.5 bg-[#800000] text-white flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
-                            <div class="min-w-0 flex items-center gap-2.5 flex-1">
-                                <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center flex-shrink-0">
-                                    <i class="fas fa-highlighter text-sm text-[#FFD700]"></i>
-                                </div>
-                                <div class="min-w-0">
-                                    <div class="flex items-center gap-2">
-                                        <h3 id="qms-ed-title" class="font-bold text-sm truncate">Page Annotator</h3>
-                                        <span id="qms-ed-mode-pill" class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/15 text-red-50 flex-shrink-0"></span>
+                        <div class="px-3 md:px-5 py-2.5 bg-[#800000] text-white flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 flex-shrink-0">
+                            <div class="min-w-0 flex items-center justify-between gap-2 flex-1">
+                                <div class="min-w-0 flex items-center gap-2.5 flex-1">
+                                    <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center flex-shrink-0">
+                                        <i class="fas fa-highlighter text-sm text-[#FFD700]"></i>
                                     </div>
-                                    <p id="qms-ed-subtitle" class="text-[11px] text-red-100 truncate">Loading document...</p>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-2">
+                                            <h3 id="qms-ed-title" class="font-bold text-sm truncate">Page Annotator</h3>
+                                            <span id="qms-ed-mode-pill" class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/15 text-red-50 flex-shrink-0"></span>
+                                        </div>
+                                        <p id="qms-ed-subtitle" class="text-[11px] text-red-100 truncate">Loading document...</p>
+                                    </div>
                                 </div>
+                                <!-- Mobile quick Close button -->
+                                <button type="button" onclick="QmsDocEditor.close()" class="lg:hidden px-2.5 py-2 bg-red-900 hover:bg-red-950 text-white rounded-lg text-xs font-bold transition flex-shrink-0" title="Close (ESC)">
+                                    <i class="fas fa-times"></i>
+                                </button>
                             </div>
 
                             <!-- Controls -->
-                            <div class="flex flex-wrap items-center gap-1.5 flex-shrink-0">
+                            <div class="flex items-center gap-1.5 flex-shrink-0 overflow-x-auto qms-no-scrollbar pb-0.5 lg:pb-0">
                                 <!-- Multi-page Navigation -->
-                                <div id="qms-ed-page-nav" class="hidden items-center bg-black/20 rounded-lg p-0.5">
-                                    <button type="button" id="qms-ed-prev-page" onclick="QmsDocEditor.goToPage(QmsDocEditor.state.currentPage - 1)" class="px-2 py-1 text-xs font-bold text-white hover:bg-white/15 rounded disabled:opacity-35" title="Previous page">
+                                <div id="qms-ed-page-nav" class="hidden items-center bg-black/20 rounded-lg p-0.5 flex-shrink-0">
+                                    <button type="button" id="qms-ed-prev-page" onclick="QmsDocEditor.goToPage(QmsDocEditor.state.currentPage - 1)" class="px-2 py-1.5 text-xs font-bold text-white hover:bg-white/15 rounded disabled:opacity-35" title="Previous page">
                                         <i class="fas fa-chevron-left"></i>
                                     </button>
                                     <span id="qms-ed-page-indicator" class="px-2 text-[11px] font-bold whitespace-nowrap">Page 1 / 1</span>
-                                    <button type="button" id="qms-ed-next-page" onclick="QmsDocEditor.goToPage(QmsDocEditor.state.currentPage + 1)" class="px-2 py-1 text-xs font-bold text-white hover:bg-white/15 rounded disabled:opacity-35" title="Next page">
+                                    <button type="button" id="qms-ed-next-page" onclick="QmsDocEditor.goToPage(QmsDocEditor.state.currentPage + 1)" class="px-2 py-1.5 text-xs font-bold text-white hover:bg-white/15 rounded disabled:opacity-35" title="Next page">
                                         <i class="fas fa-chevron-right"></i>
                                     </button>
                                 </div>
 
                                 <!-- Zoom & Fit Controls -->
-                                <div class="inline-flex items-center bg-black/20 rounded-lg p-0.5">
-                                    <button type="button" onclick="QmsDocEditor.zoomOut()" class="px-2 py-1 text-xs font-bold text-white hover:bg-white/15 rounded" title="Zoom Out (Ctrl + Scroll)">
+                                <div class="inline-flex items-center bg-black/20 rounded-lg p-0.5 flex-shrink-0">
+                                    <button type="button" onclick="QmsDocEditor.zoomOut()" class="px-2 py-1.5 text-xs font-bold text-white hover:bg-white/15 rounded" title="Zoom Out (Ctrl + Scroll)">
                                         <i class="fas fa-minus"></i>
                                     </button>
-                                    <button type="button" id="qms-ed-zoom-label" onclick="QmsDocEditor.setZoom(1)" class="px-2 py-1 text-[11px] font-bold text-white hover:bg-white/15 rounded min-w-[46px] text-center" title="Click to reset to 100%">100%</button>
-                                    <button type="button" onclick="QmsDocEditor.zoomIn()" class="px-2 py-1 text-xs font-bold text-white hover:bg-white/15 rounded" title="Zoom In (Ctrl + Scroll)">
+                                    <button type="button" id="qms-ed-zoom-label" onclick="QmsDocEditor.setZoom(1)" class="px-2 py-1.5 text-[11px] font-bold text-white hover:bg-white/15 rounded min-w-[44px] text-center" title="Click to reset to 100%">100%</button>
+                                    <button type="button" onclick="QmsDocEditor.zoomIn()" class="px-2 py-1.5 text-xs font-bold text-white hover:bg-white/15 rounded" title="Zoom In (Ctrl + Scroll)">
                                         <i class="fas fa-plus"></i>
                                     </button>
                                     <div class="w-px h-4 bg-white/20 mx-0.5"></div>
-                                    <button type="button" onclick="QmsDocEditor.fitWidth()" class="px-2 py-1 text-[11px] font-bold text-white hover:bg-white/15 rounded" title="Fit document width cleanly to screen">
-                                        Fit Width
+                                    <button type="button" onclick="QmsDocEditor.fitWidth()" class="px-2 py-1.5 text-[11px] font-bold text-white hover:bg-white/15 rounded whitespace-nowrap" title="Fit document width cleanly to screen">
+                                        Fit
                                     </button>
-                                    <button type="button" onclick="QmsDocEditor.fitPage()" class="hidden sm:inline-block px-2 py-1 text-[11px] font-bold text-white hover:bg-white/15 rounded" title="Fit entire page vertically on screen">
+                                    <button type="button" onclick="QmsDocEditor.fitPage()" class="hidden sm:inline-block px-2 py-1.5 text-[11px] font-bold text-white hover:bg-white/15 rounded whitespace-nowrap" title="Fit entire page vertically on screen">
                                         Fit Page
                                     </button>
                                 </div>
+
+                                <!-- Mobile/Tablet Notes Drawer Toggle -->
+                                <button type="button" id="qms-ed-toggle-sidebar-btn" onclick="QmsDocEditor.toggleMobileSidebar()" class="lg:hidden qms-hdr-btn" title="Toggle Markups & Notes panel">
+                                    <i class="fas fa-list-ul"></i>
+                                    <span>Notes</span>
+                                    <span id="qms-ed-mobile-notes-count" class="px-1.5 py-0.2 rounded-full bg-[#FFD700] text-[#800000] text-[10px] font-extrabold leading-tight">0</span>
+                                </button>
 
                                 <!-- Markups Visibility Toggle -->
                                 <button type="button" id="qms-ed-toggle-markups-btn" onclick="QmsDocEditor.toggleMarkups()" class="qms-hdr-btn" title="Show or hide reviewer markups on the page">
@@ -437,33 +452,33 @@
                                 </a>
 
                                 <!-- Live Auto-Save Status Pill (Admin Edit Mode) -->
-                                <button type="button" id="qms-ed-save-badge" onclick="QmsDocEditor.handleSaveBadgeClick()" class="hidden items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-extrabold transition"></button>
+                                <button type="button" id="qms-ed-save-badge" onclick="QmsDocEditor.handleSaveBadgeClick()" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-md text-[10px] font-extrabold transition flex-shrink-0 whitespace-nowrap"></button>
 
                                 <!-- Manual Instant Save Button (Admin Edit Mode) -->
-                                <button type="button" id="qms-ed-save-btn" onclick="QmsDocEditor.save(false)" class="hidden px-3 py-1.5 bg-[#FFD700] hover:bg-yellow-400 text-[#800000] rounded-lg text-xs font-extrabold shadow transition items-center gap-1.5" title="Save immediately (Ctrl+S) — Auto-Save is also active">
+                                <button type="button" id="qms-ed-save-btn" onclick="QmsDocEditor.save(false)" class="hidden px-3 py-1.5 min-h-[34px] bg-[#FFD700] hover:bg-yellow-400 text-[#800000] rounded-lg text-xs font-extrabold shadow transition items-center gap-1.5 flex-shrink-0 whitespace-nowrap" title="Save immediately (Ctrl+S) — Auto-Save is also active">
                                     <i class="fas fa-save"></i> <span>Save</span>
                                 </button>
 
-                                <!-- Close -->
-                                <button type="button" onclick="QmsDocEditor.close()" class="px-2.5 py-1.5 bg-red-900 hover:bg-red-950 text-white rounded-lg text-xs font-bold transition" title="Close (ESC)">
+                                <!-- Desktop Close -->
+                                <button type="button" onclick="QmsDocEditor.close()" class="hidden lg:inline-flex px-2.5 py-1.5 min-h-[34px] items-center justify-center bg-red-900 hover:bg-red-950 text-white rounded-lg text-xs font-bold transition flex-shrink-0" title="Close (ESC)">
                                     <i class="fas fa-times"></i>
                                 </button>
                             </div>
                         </div>
 
                         <!-- Bar 2A: QMO Reviewer Toolbar (Edit Mode Only) -->
-                        <div id="qms-ed-visual-toolbar" class="hidden px-4 py-2 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center gap-1.5 flex-shrink-0">
-                            <span class="text-[10px] font-bold uppercase text-gray-500 mr-0.5">Highlight:</span>
+                        <div id="qms-ed-visual-toolbar" class="hidden px-3 sm:px-4 py-2 bg-gray-50 border-b border-gray-200 flex flex-nowrap sm:flex-wrap items-center gap-1.5 flex-shrink-0 overflow-x-auto qms-no-scrollbar">
+                            <span class="hidden sm:inline text-[10px] font-bold uppercase text-gray-500 mr-0.5 flex-shrink-0">Highlight:</span>
                             <button type="button" data-vtool="highlight-yellow" class="qms-tool-btn active" onclick="QmsDocEditor.setVisualTool('highlight-yellow')" title="Drag to highlight areas that need revision">
-                                <span class="w-3 h-3 rounded-sm bg-[#fef08a] border border-yellow-600"></span> Revise
+                                <span class="w-3 h-3 rounded-sm bg-[#fef08a] border border-yellow-600 flex-shrink-0"></span> Revise
                             </button>
                             <button type="button" data-vtool="highlight-red" class="qms-tool-btn" onclick="QmsDocEditor.setVisualTool('highlight-red')" title="Drag to mark errors or sections to remove">
-                                <span class="w-3 h-3 rounded-sm bg-[#fecaca] border border-red-600"></span> Error / Remove
+                                <span class="w-3 h-3 rounded-sm bg-[#fecaca] border border-red-600 flex-shrink-0"></span> Error / Remove
                             </button>
                             <button type="button" data-vtool="highlight-green" class="qms-tool-btn" onclick="QmsDocEditor.setVisualTool('highlight-green')" title="Drag to mark verified or approved sections">
-                                <span class="w-3 h-3 rounded-sm bg-[#bbf7d0] border border-green-600"></span> Approved
+                                <span class="w-3 h-3 rounded-sm bg-[#bbf7d0] border border-green-600 flex-shrink-0"></span> Approved
                             </button>
-                            <div class="w-px h-5 bg-gray-300 mx-0.5 hidden sm:block"></div>
+                            <div class="w-px h-5 bg-gray-300 mx-0.5 flex-shrink-0"></div>
                             <button type="button" data-vtool="strike" class="qms-tool-btn" onclick="QmsDocEditor.setVisualTool('strike')" title="Drag across text to strike it out for deletion">
                                 <i class="fas fa-strikethrough text-red-700"></i> Cross Out
                             </button>
@@ -473,7 +488,7 @@
                             <button type="button" data-vtool="pen" class="qms-tool-btn" onclick="QmsDocEditor.setVisualTool('pen')" title="Draw freehand circles, underlines, or arrows">
                                 <i class="fas fa-pen text-[#800000]"></i> Draw
                             </button>
-                            <div class="ml-auto flex items-center gap-1.5">
+                            <div class="sm:ml-auto flex items-center gap-1.5 flex-shrink-0">
                                 <button type="button" class="qms-tool-btn" onclick="QmsDocEditor.undoVisual()" title="Undo last markup (Ctrl+Z)">
                                     <i class="fas fa-undo"></i> Undo
                                 </button>
@@ -484,46 +499,51 @@
                         </div>
 
                         <!-- Bar 2B: Read-Only Color Legend Bar (Dean / Unit View Mode Only) -->
-                        <div id="qms-ed-unit-legend" class="hidden px-4 py-2 bg-amber-50/90 border-b border-amber-200 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] text-gray-800 flex-shrink-0">
-                            <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-                                <span class="font-bold text-[#800000] inline-flex items-center gap-1"><i class="fas fa-palette"></i> Legend:</span>
-                                <span class="inline-flex items-center gap-1 font-semibold"><span class="w-3 h-3 rounded-sm inline-block bg-[#fef08a] border border-yellow-600"></span> Needs Revision</span>
-                                <span class="inline-flex items-center gap-1 font-semibold"><span class="w-3 h-3 rounded-sm inline-block bg-[#fecaca] border border-red-600"></span> Error / Remove</span>
-                                <span class="inline-flex items-center gap-1 font-semibold"><span class="w-3 h-3 rounded-sm inline-block bg-[#bbf7d0] border border-green-600"></span> Approved / Keep</span>
-                                <span class="inline-flex items-center gap-1 font-semibold"><span class="w-3.5 h-0.5 inline-block bg-red-700 rounded"></span> Cross Out</span>
-                                <span class="inline-flex items-center gap-1 font-semibold"><span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded bg-[#fffbeb] border border-[#800000] text-[#800000] text-[8px] font-extrabold">#</span> Pinned / Noted</span>
-                                <span class="inline-flex items-center gap-1 font-semibold"><i class="fas fa-pen text-[10px] text-red-700"></i> Draw</span>
+                        <div id="qms-ed-unit-legend" class="hidden px-3 sm:px-4 py-2 bg-amber-50/90 border-b border-amber-200 flex flex-nowrap sm:flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] text-gray-800 flex-shrink-0 overflow-x-auto qms-no-scrollbar">
+                            <div class="flex flex-nowrap sm:flex-wrap items-center gap-x-3.5 gap-y-1 flex-shrink-0">
+                                <span class="font-bold text-[#800000] inline-flex items-center gap-1 whitespace-nowrap"><i class="fas fa-palette"></i> Legend:</span>
+                                <span class="inline-flex items-center gap-1 font-semibold whitespace-nowrap"><span class="w-3 h-3 rounded-sm inline-block bg-[#fef08a] border border-yellow-600"></span> Needs Revision</span>
+                                <span class="inline-flex items-center gap-1 font-semibold whitespace-nowrap"><span class="w-3 h-3 rounded-sm inline-block bg-[#fecaca] border border-red-600"></span> Error / Remove</span>
+                                <span class="inline-flex items-center gap-1 font-semibold whitespace-nowrap"><span class="w-3 h-3 rounded-sm inline-block bg-[#bbf7d0] border border-green-600"></span> Approved / Keep</span>
+                                <span class="inline-flex items-center gap-1 font-semibold whitespace-nowrap"><span class="w-3.5 h-0.5 inline-block bg-red-700 rounded"></span> Cross Out</span>
+                                <span class="inline-flex items-center gap-1 font-semibold whitespace-nowrap"><span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded bg-[#fffbeb] border border-[#800000] text-[#800000] text-[8px] font-extrabold">#</span> Pinned / Noted</span>
+                                <span class="inline-flex items-center gap-1 font-semibold whitespace-nowrap"><i class="fas fa-pen text-[10px] text-red-700"></i> Draw</span>
                             </div>
-                            <span class="text-[11px] text-amber-900 font-semibold hidden md:inline">
+                            <span class="text-[11px] text-amber-900 font-semibold hidden md:inline whitespace-nowrap">
                                 <i class="fas fa-hand-pointer mr-1"></i>Click any item on the right to jump straight to it
                             </span>
                         </div>
 
                         <!-- Main Workspace -->
-                        <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+                        <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
                             <!-- Document Stage -->
-                            <div id="qms-ed-stage" class="flex-1 overflow-auto bg-gray-200 p-4 md:p-6">
+                            <div id="qms-ed-stage" class="flex-1 overflow-auto bg-gray-200 p-2.5 sm:p-4 md:p-6">
                                 <div class="h-full flex flex-col items-center justify-center text-gray-500">
                                     <i class="fas fa-spinner fa-spin text-3xl mb-2 text-[#800000]"></i>
                                     <p class="text-sm font-semibold">Loading document...</p>
                                 </div>
                             </div>
 
-                            <!-- Right Sidebar: Unified Review Markups & Notes -->
-                            <aside id="qms-ed-sidebar" class="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-gray-200 bg-white flex flex-col max-h-60 lg:max-h-none flex-shrink-0">
-                                <div class="px-4 py-2.5 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
+                            <!-- Right Sidebar: Unified Review Markups & Notes (Collapsible drawer on mobile/tablet) -->
+                            <aside id="qms-ed-sidebar" class="hidden lg:flex w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-gray-200 bg-white flex-col max-h-[48dvh] lg:max-h-none flex-shrink-0 shadow-lg lg:shadow-none">
+                                <div class="px-4 py-2.5 border-b border-gray-200 bg-gray-50 flex items-center justify-between gap-2">
                                     <h4 class="text-xs font-bold uppercase tracking-wider text-gray-700 flex items-center gap-1.5">
                                         <i class="fas fa-list-ul text-[#800000]"></i> Markups &amp; Notes
                                     </h4>
-                                    <span id="qms-ed-notes-count" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-[#800000] border border-red-200">0</span>
+                                    <div class="flex items-center gap-2">
+                                        <span id="qms-ed-notes-count" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-[#800000] border border-red-200">0</span>
+                                        <button type="button" onclick="QmsDocEditor.toggleMobileSidebar(false)" class="lg:hidden p-1 text-gray-500 hover:text-gray-800 rounded" title="Hide notes panel">
+                                            <i class="fas fa-chevron-down text-xs"></i>
+                                        </button>
+                                    </div>
                                 </div>
                                 <div id="qms-ed-notes-list" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs">
                                     <p class="text-gray-400 text-center py-6">No markups or notes yet.</p>
                                 </div>
                                 <div id="qms-ed-add-note-box" class="hidden p-3 border-t border-gray-200 bg-gray-50 space-y-2">
                                     <label class="block text-[10px] font-bold uppercase text-gray-500">Add General Document Note</label>
-                                    <textarea id="qms-ed-general-note" rows="2" placeholder="Optional overall note for the unit..." class="w-full p-2 border border-gray-300 rounded-lg text-xs focus:ring-1 focus:ring-[#800000] outline-none resize-none"></textarea>
-                                    <button type="button" onclick="QmsDocEditor.addGeneralNote()" class="w-full py-1.5 bg-[#800000] hover:bg-red-900 text-white rounded-lg text-xs font-bold transition">
+                                    <textarea id="qms-ed-general-note" rows="2" placeholder="Optional overall note for the unit..." class="w-full p-2.5 border border-gray-300 rounded-lg text-xs focus:ring-1 focus:ring-[#800000] outline-none resize-none"></textarea>
+                                    <button type="button" onclick="QmsDocEditor.addGeneralNote()" class="w-full py-2 bg-[#800000] hover:bg-red-900 text-white rounded-lg text-xs font-bold transition">
                                         <i class="fas fa-plus mr-1"></i> Add General Note
                                     </button>
                                 </div>
@@ -531,12 +551,17 @@
                         </div>
 
                         <!-- Status Footer -->
-                        <div class="px-4 py-2 bg-gray-50 border-t border-gray-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-600 flex-shrink-0">
-                            <span id="qms-ed-status-msg" class="font-medium flex items-center gap-1.5">
-                                <i class="fas fa-info-circle text-[#800000]"></i>
-                                <span id="qms-ed-status-text">Ready</span>
+                        <div class="px-3 sm:px-4 py-2 bg-gray-50 border-t border-gray-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-600 flex-shrink-0">
+                            <span id="qms-ed-status-msg" class="font-medium flex items-center gap-1.5 min-w-0 truncate">
+                                <i class="fas fa-info-circle text-[#800000] flex-shrink-0"></i>
+                                <span id="qms-ed-status-text" class="truncate">Ready</span>
                             </span>
-                            <span id="qms-ed-summary-msg" class="font-bold text-[#800000]"></span>
+                            <div class="flex items-center gap-2.5 flex-shrink-0 ml-auto">
+                                <span id="qms-ed-summary-msg" class="font-bold text-[#800000] text-[11px]"></span>
+                                <button type="button" id="qms-ed-proceed-revision-btn" onclick="QmsDocEditor.proceedToRevision()" class="hidden px-3 py-1.5 bg-[#800000] hover:bg-red-900 text-white rounded-lg text-xs font-bold shadow-sm transition items-center gap-1.5 whitespace-nowrap" title="Save annotations and proceed to Request Revisions">
+                                    <i class="fas fa-undo-alt text-[10px]"></i> <span>Return for Revisions</span> <i class="fas fa-arrow-right text-[10px]"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -624,7 +649,7 @@
             });
         }
 
-        async open(documentId, mode = 'view', onSavedCallback = null) {
+        async open(documentId, mode = 'view', onSavedCallback = null, options = null) {
             this.ensureModalDom();
             if (this.state.autoSaveTimer) {
                 clearTimeout(this.state.autoSaveTimer);
@@ -633,6 +658,7 @@
             this.state.documentId = Number(documentId);
             this.state.mode = mode === 'edit' ? 'edit' : 'view';
             this.state.onSavedCallback = typeof onSavedCallback === 'function' ? onSavedCallback : null;
+            this.state.onProceedToRevision = options && typeof options.onProceedToRevision === 'function' ? options.onProceedToRevision : null;
             this.state.hasUnsavedChanges = false;
             this.state.isSaving = false;
             this.state.pendingResave = false;
@@ -660,6 +686,7 @@
             modal.classList.remove('hidden');
             modal.classList.add('flex');
             document.body.style.overflow = 'hidden';
+            this.toggleMobileSidebar(false);
 
             const stage = document.getElementById('qms-ed-stage');
             stage.scrollTop = 0;
@@ -686,7 +713,13 @@
                     } catch (e) {}
                 }
 
+                // Enforce server-side read-only lock for finalized, returned, or archived (superseded) documents
+                if (data.can_edit === false && this.state.mode === 'edit') {
+                    this.state.mode = 'view';
+                }
+
                 const isEdit = this.state.mode === 'edit';
+                this.updateSaveBadge(isEdit ? 'ready' : 'hidden');
                 document.getElementById('qms-ed-title').textContent = data.document.file_name;
                 document.getElementById('qms-ed-subtitle').textContent =
                     `${data.document.office_name} · ${data.document.doc_code} · Rev ${data.document.version_number}` +
@@ -694,7 +727,13 @@
 
                 const modePill = document.getElementById('qms-ed-mode-pill');
                 if (modePill) {
-                    modePill.textContent = isEdit ? 'Reviewer Mode · Auto-Save' : 'Read-Only View';
+                    if (isEdit) {
+                        modePill.textContent = 'Reviewer Mode · Auto-Save';
+                    } else {
+                        const st = data.document.status || '';
+                        const stLabel = st === 'Archived' ? 'Archived (Superseded)' : st;
+                        modePill.textContent = stLabel ? `Read-Only · ${stLabel}` : 'Read-Only View';
+                    }
                 }
 
                 const toolbar = document.getElementById('qms-ed-visual-toolbar');
@@ -716,7 +755,16 @@
                 if (isEdit) {
                     this.setVisualTool('highlight-yellow');
                 } else {
-                    this.setStatus('Click any markup or note in the right panel to jump directly to it on the page.');
+                    const st = data.document.status || '';
+                    if (st === 'Archived') {
+                        this.setStatus('Read-only history: A newer revision has already been submitted for this document.');
+                    } else if (st === 'Approved') {
+                        this.setStatus('Read-only: This document is already Approved and cataloged in the repository.');
+                    } else if (st === 'Revision') {
+                        this.setStatus('Read-only: Already returned to the unit for revision.');
+                    } else {
+                        this.setStatus('Click any markup or note in the right panel to jump directly to it on the page.');
+                    }
                 }
 
                 await this.renderVisualPages(normalizeDocPath(data.document.file_path), ext);
@@ -761,9 +809,23 @@
             doClose();
         }
 
+        toggleMobileSidebar(forceState = null) {
+            const sidebar = document.getElementById('qms-ed-sidebar');
+            if (!sidebar) return;
+            const currentlyOpen = !sidebar.classList.contains('hidden');
+            const open = forceState === null ? !currentlyOpen : Boolean(forceState);
+            if (open) {
+                sidebar.classList.remove('hidden');
+                sidebar.classList.add('flex');
+            } else {
+                sidebar.classList.add('hidden');
+                sidebar.classList.remove('flex');
+            }
+        }
+
         // --- Zoom, Fit Width, Fit Page & Page Navigation ---
         setZoom(newZoom) {
-            this.state.zoom = clamp(Math.round(Number(newZoom) * 100) / 100, 0.45, 2.0);
+            this.state.zoom = clamp(Math.round(Number(newZoom) * 100) / 100, 0.30, 2.0);
             this.applyZoom();
         }
 
@@ -783,8 +845,9 @@
                 return;
             }
             const baseW = Number(firstWrap.dataset.baseW) || 850;
-            const availW = Math.max(320, stage.clientWidth - 48);
-            this.setZoom(clamp(availW / baseW, 0.45, 1.35));
+            const gutter = window.innerWidth < 640 ? 20 : 48;
+            const availW = Math.max(260, stage.clientWidth - gutter);
+            this.setZoom(clamp(availW / baseW, 0.30, 1.35));
         }
 
         fitPage() {
@@ -796,9 +859,10 @@
             }
             const baseW = Number(firstWrap.dataset.baseW) || 850;
             const baseH = Number(firstWrap.dataset.baseH) || 1100;
-            const availW = Math.max(320, stage.clientWidth - 48);
-            const availH = Math.max(300, stage.clientHeight - 72);
-            this.setZoom(clamp(Math.min(availW / baseW, availH / baseH), 0.45, 1.35));
+            const gutter = window.innerWidth < 640 ? 20 : 48;
+            const availW = Math.max(260, stage.clientWidth - gutter);
+            const availH = Math.max(240, stage.clientHeight - 56);
+            this.setZoom(clamp(Math.min(availW / baseW, availH / baseH), 0.30, 1.35));
         }
 
         applyZoom() {
@@ -1693,6 +1757,9 @@
 
         // --- Direct Stage Smooth Scrolling + Focus Ring Pulse ---
         scrollToItem(id, pageNum = null, cardEl = null) {
+            if (window.innerWidth < 1024) {
+                this.toggleMobileSidebar(false);
+            }
             if (!this.state.showMarkups) {
                 this.toggleMarkups();
             }
@@ -1743,26 +1810,99 @@
             }
         }
 
-        updateMarkupSummary() {
-            const el = document.getElementById('qms-ed-summary-msg');
-            if (!el) return;
-            const hlCount = this.state.visualItems.filter(v => v.type === 'highlight').length;
-            const strikeCount = this.state.visualItems.filter(v => v.type === 'strike').length;
-            const pinCount = this.state.visualItems.filter(v => v.type === 'note').length;
-            const penCount = this.state.visualItems.filter(v => v.type === 'pen').length;
-            const notedMarkups = this.state.visualItems.filter(v => v.type !== 'note' && (v.note || '').trim() !== '').length;
+        getAnnotationStats() {
+            let yellowCount = 0;
+            let redCount = 0;
+            let greenCount = 0;
+            let strikeCount = 0;
+            let pinCount = 0;
+            let penCount = 0;
+
+            for (const v of this.state.visualItems) {
+                if (v.type === 'highlight') {
+                    if (v.color === 'green') greenCount++;
+                    else if (v.color === 'red') redCount++;
+                    else yellowCount++;
+                } else if (v.type === 'strike') {
+                    strikeCount++;
+                } else if (v.type === 'note') {
+                    pinCount++;
+                } else if (v.type === 'pen') {
+                    penCount++;
+                }
+            }
+
             const pinnedIds = new Set(this.state.visualItems.filter(v => v.type === 'note').map(v => v.id));
             const generalCount = this.state.comments.filter(c => !pinnedIds.has(c.id)).length;
 
-            const parts = [];
-            if (hlCount) parts.push(`${hlCount} Highlight${hlCount === 1 ? '' : 's'}`);
-            if (strikeCount) parts.push(`${strikeCount} Cross-Out${strikeCount === 1 ? '' : 's'}`);
-            if (pinCount) parts.push(`${pinCount} Pinned Note${pinCount === 1 ? '' : 's'}`);
-            if (penCount) parts.push(`${penCount} Drawing${penCount === 1 ? '' : 's'}`);
-            if (notedMarkups) parts.push(`${notedMarkups} Markup Note${notedMarkups === 1 ? '' : 's'}`);
-            if (generalCount) parts.push(`${generalCount} General Note${generalCount === 1 ? '' : 's'}`);
+            // Green ('Approved / Keep') highlights alone do NOT block approval;
+            // Yellow (Needs Revision), Red (Error/Remove), Cross Out, Draw, and Notes DO block approval.
+            const blockingCount = yellowCount + redCount + strikeCount + pinCount + penCount + generalCount;
+            const totalCount = blockingCount + greenCount;
 
-            el.textContent = parts.length > 0 ? parts.join(' · ') : 'No markups yet';
+            const issueParts = [];
+            if (yellowCount) issueParts.push(`${yellowCount} Needs Revision`);
+            if (redCount) issueParts.push(`${redCount} Error / Remove`);
+            if (strikeCount) issueParts.push(`${strikeCount} Cross-Out${strikeCount === 1 ? '' : 's'}`);
+            if (pinCount) issueParts.push(`${pinCount} Pinned Note${pinCount === 1 ? '' : 's'}`);
+            if (penCount) issueParts.push(`${penCount} Drawing${penCount === 1 ? '' : 's'}`);
+            if (generalCount) issueParts.push(`${generalCount} General Note${generalCount === 1 ? '' : 's'}`);
+
+            const autoSummary = blockingCount > 0
+                ? `Please address the attached page annotations (${issueParts.join(', ')}). Open "Annotations" to view the exact marked sections and instructions.`
+                : '';
+
+            return {
+                blockingCount,
+                approvedCount: greenCount,
+                totalCount,
+                yellowCount,
+                redCount,
+                strikeCount,
+                pinCount,
+                penCount,
+                generalCount,
+                autoSummary
+            };
+        }
+
+        async proceedToRevision() {
+            if (this.state.mode !== 'edit') return;
+            if (this.state.hasUnsavedChanges || this.state.autoSaveTimer) {
+                this.setStatus('Saving annotations before returning to review form...');
+                const ok = await this.save(true);
+                if (!ok) return;
+            }
+            const stats = this.getAnnotationStats();
+            const cb = this.state.onProceedToRevision;
+            await this.close();
+            if (typeof cb === 'function') {
+                cb(stats);
+            }
+        }
+
+        updateMarkupSummary() {
+            const el = document.getElementById('qms-ed-summary-msg');
+            const stats = this.getAnnotationStats();
+            if (el) {
+                const hlCount = stats.yellowCount + stats.redCount + stats.approvedCount;
+                const notedMarkups = this.state.visualItems.filter(v => v.type !== 'note' && (v.note || '').trim() !== '').length;
+                const parts = [];
+                if (hlCount) parts.push(`${hlCount} Highlight${hlCount === 1 ? '' : 's'}`);
+                if (stats.strikeCount) parts.push(`${stats.strikeCount} Cross-Out${stats.strikeCount === 1 ? '' : 's'}`);
+                if (stats.pinCount) parts.push(`${stats.pinCount} Pinned Note${stats.pinCount === 1 ? '' : 's'}`);
+                if (stats.penCount) parts.push(`${stats.penCount} Drawing${stats.penCount === 1 ? '' : 's'}`);
+                if (notedMarkups) parts.push(`${notedMarkups} Markup Note${notedMarkups === 1 ? '' : 's'}`);
+                if (stats.generalCount) parts.push(`${stats.generalCount} General Note${stats.generalCount === 1 ? '' : 's'}`);
+                el.textContent = parts.length > 0 ? parts.join(' · ') : 'No markups yet';
+            }
+
+            const proceedBtn = document.getElementById('qms-ed-proceed-revision-btn');
+            if (proceedBtn) {
+                const showProceed = this.state.mode === 'edit' && stats.blockingCount > 0 && typeof this.state.onProceedToRevision === 'function';
+                proceedBtn.classList.toggle('hidden', !showProceed);
+                proceedBtn.classList.toggle('inline-flex', showProceed);
+            }
         }
 
         renderSidebar() {
@@ -1777,6 +1917,8 @@
             const totalItems = orderedVisuals.length + generalNotes.length;
 
             if (badge) badge.textContent = String(totalItems);
+            const mobileBadge = document.getElementById('qms-ed-mobile-notes-count');
+            if (mobileBadge) mobileBadge.textContent = String(totalItems);
 
             const latestRemarks = this.state.doc && this.state.doc.latest_remarks ? this.state.doc.latest_remarks : '';
             let html = '';
@@ -1950,7 +2092,7 @@
 
                 if (this.state.onSavedCallback) {
                     try {
-                        this.state.onSavedCallback(data);
+                        this.state.onSavedCallback({ ...data, ...this.getAnnotationStats() });
                     } catch (cbErr) {
                         console.error('onSavedCallback error:', cbErr);
                     }
@@ -1991,7 +2133,7 @@
     }
 
     window.QmsDocEditor = new QmsDocEditorController();
-    window.openDocumentEditor = function(documentId, mode = 'view', onSaved = null) {
-        window.QmsDocEditor.open(documentId, mode, onSaved);
+    window.openDocumentEditor = function(documentId, mode = 'view', onSaved = null, options = null) {
+        window.QmsDocEditor.open(documentId, mode, onSaved, options);
     };
 })();

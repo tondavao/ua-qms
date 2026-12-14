@@ -93,7 +93,7 @@ if ($re_submit_id) {
                  JOIN document_types dt ON d.doc_type_id = dt.doc_type_id
                  LEFT JOIN document_reviews dr ON d.document_id = dr.document_id
                  LEFT JOIN document_annotations da ON d.document_id = da.document_id
-                 WHERE d.document_id = ? AND d.office_id = ?
+                 WHERE d.document_id = ? AND d.office_id = ? AND d.status = 'Revision'
                  ORDER BY dr.review_id DESC LIMIT 1";
     $stmt_prev = $conn->prepare($sql_prev);
     $stmt_prev->bind_param("ii", $re_submit_id, $office_id);
@@ -315,12 +315,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         window.PREVIOUS_VERSION = <?php echo json_encode($previous_version); ?>;
         window.ACTIVE_YEAR = <?php echo json_encode($active_year); ?>;
         window.ACTIVE_SEMESTER = <?php echo json_encode($active_semester); ?>;
+        window.UA_QMS_DOC_TYPES = <?php echo json_encode($doc_types); ?>;
     </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="../../assets/js/messaging.js" defer></script>
-    <script src="../../assets/js/notifications.js" defer></script>
-    <script src="../../assets/js/document-editor.js?v=4.0" defer></script>
+    <script src="../../assets/js/messaging.js?v=2.0" defer></script>
+    <script src="../../assets/js/notifications.js?v=2.0" defer></script>
+    <script src="../../assets/js/document-editor.js?v=4.2" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="../../assets/js/scanner-processor.js"></script>
     <style>
@@ -359,13 +360,18 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
         .modal-content {
             background-color: #fff;
-            padding: 40px;
+            padding: 32px 24px;
             border-radius: 12px;
             box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
             max-width: 500px;
-            width: 90%;
+            width: 92%;
             text-align: center;
             animation: slideUp 0.3s ease-out;
+        }
+        @media (min-width: 640px) {
+            .modal-content {
+                padding: 40px;
+            }
         }
 
         @keyframes slideUp {
@@ -427,9 +433,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 <div class="flex items-center gap-3 min-w-0">
                     <h1 class="text-base md:text-lg font-bold text-gray-900 leading-tight truncate">Submit Document</h1>
                 </div>
-                <div class="flex items-center gap-6">
+                <div class="flex items-center gap-2 sm:gap-6 flex-shrink-0">
                     <!-- Clock -->
-                    <div id="clock" class="text-sm text-gray-500 font-medium"></div>
+                    <div id="clock" class="hidden sm:block text-sm text-gray-500 font-medium"></div>
                     <div class="flex items-center gap-2">
                         <!-- Message Inbox -->
                         <button id="inbox-btn" class="relative p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition">
@@ -465,13 +471,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             </header>
 
             <!-- Page Content -->
-            <div class="flex-1 overflow-auto p-4 md:p-8">
+            <div class="flex-1 overflow-auto p-3 sm:p-5 md:p-8">
 
 
                 <!-- Original Content Area -->
                 <div class="w-full animate-fade-in">
-                    <div class="app flex-col h-auto">
-                        <main class="content flex-1">
+                    <div class="app flex-col h-auto" style="height: auto;">
+                        <main class="content flex-1" style="padding: 0; overflow: visible;">
                             
                             <?php if($message): ?>
                                 <?php if(strpos($message, 'Success') !== false): ?>
@@ -520,17 +526,17 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                             <?php endif; ?>
 
                             <?php if ($office_id && !$maintenance_mode): ?>
-                            <div class="<?php echo $previous_version ? 'grid grid-cols-1 lg:grid-cols-2 gap-8' : 'max-w-3xl mx-auto'; ?>">
+                            <div class="<?php echo $previous_version ? 'grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-8' : 'max-w-3xl mx-auto'; ?>">
                                 <!-- Left: Form -->
-                                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 flex flex-col justify-between">
+                                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6 flex flex-col justify-between">
                                     <form action="submit_document.php<?php echo $re_submit_id ? '?re-submit=' . $re_submit_id : ''; ?>" method="POST" enctype="multipart/form-data" id="submissionForm" onsubmit="return preventDoubleSubmit();">
                                         <input type="hidden" name="submit_token" value="<?php echo $_SESSION['submit_token']; ?>">
                                         <?php if ($re_submit_id): ?>
                                             <input type="hidden" name="re_submit_id" value="<?php echo htmlspecialchars($re_submit_id); ?>">
                                         <?php endif; ?>
                                         
-                                        <div class="mb-6 border-b border-gray-100 pb-4">
-                                            <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+                                        <div class="mb-5 sm:mb-6 border-b border-gray-100 pb-4">
+                                            <h2 class="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
                                                 <i class="fas <?php echo $previous_version ? 'fa-edit text-amber-600' : 'fa-paper-plane text-[#800000]'; ?>"></i>
                                                 <?php echo $previous_version ? 'Submit Document Revision' : 'Submit New Document'; ?>
                                             </h2>
@@ -540,12 +546,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                                         </div>
 
                                         <!-- Selection Dropdown -->
-                                        <div class="mb-6">
+                                        <div class="mb-5 sm:mb-6">
                                             <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Document Type</label>
                                             <?php if ($previous_version): ?>
-                                                <div class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg text-gray-700 flex items-center justify-between shadow-sm">
-                                                    <span class="text-sm font-semibold"><?php echo htmlspecialchars($previous_version['doc_code'] . ' - ' . ($previous_version['title'] ?? 'Document')); ?></span>
-                                                    <span class="bg-amber-100 text-amber-800 text-[10px] uppercase px-2 py-0.5 rounded font-bold border border-amber-200 flex items-center gap-1">
+                                                <div class="w-full px-3.5 sm:px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg text-gray-700 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                                                    <span class="text-sm font-semibold break-words"><?php echo htmlspecialchars($previous_version['doc_code'] . ' - ' . ($previous_version['title'] ?? 'Document')); ?></span>
+                                                    <span class="bg-amber-100 text-amber-800 text-[10px] uppercase px-2 py-0.5 rounded font-bold border border-amber-200 flex items-center gap-1 flex-shrink-0">
                                                         <i class="fas fa-sync-alt animate-spin"></i> Revision
                                                     </span>
                                                 </div>
@@ -564,71 +570,73 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                                             <?php endif; ?>
                                         </div>
                                          <!-- Submission Method Tabs -->
-                                         <div class="flex border-b border-gray-200 mb-6 bg-gray-50/50 rounded-lg p-1.5 gap-1.5 no-print">
-                                             <button type="button" id="upload-tab-btn" onclick="switchSubmitTab('upload')" class="flex-1 py-2 text-xs font-bold text-center rounded-md bg-[#800000] text-white shadow-sm transition">
-                                                 <i class="fas fa-file-upload mr-1"></i> Upload File
+                                         <div class="grid grid-cols-2 border border-gray-200 mb-5 sm:mb-6 bg-gray-50/70 rounded-lg p-1.5 gap-1.5 no-print">
+                                             <button type="button" id="upload-tab-btn" onclick="switchSubmitTab('upload')" class="py-2.5 px-2 text-xs sm:text-sm font-bold text-center rounded-md bg-[#800000] text-white shadow-sm transition flex items-center justify-center gap-1.5">
+                                                 <i class="fas fa-file-upload"></i> <span>Upload File</span>
                                              </button>
-                                             <button type="button" id="scan-tab-btn" onclick="switchSubmitTab('scan')" class="flex-1 py-2 text-xs font-bold text-center rounded-md hover:bg-gray-100 text-gray-600 transition">
-                                                 <i class="fas fa-camera mr-1"></i> Scan Document
+                                             <button type="button" id="scan-tab-btn" onclick="switchSubmitTab('scan')" class="py-2.5 px-2 text-xs sm:text-sm font-bold text-center rounded-md hover:bg-gray-100 text-gray-600 transition flex items-center justify-center gap-1.5">
+                                                 <i class="fas fa-camera"></i> <span>Scan Document</span>
                                              </button>
                                          </div>
 
                                          <!-- Upload Tab Content -->
                                          <div id="upload-tab" class="tab-content block">
-                                             <div id="dropzone" class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center hover:border-[#800000] hover:bg-red-50/10 transition-all cursor-pointer relative group shadow-sm bg-gray-50/50">
+                                             <div id="dropzone" class="border-2 border-dashed border-gray-300 rounded-xl p-5 sm:p-8 text-center hover:border-[#800000] hover:bg-red-50/10 transition-all cursor-pointer relative group shadow-sm bg-gray-50/50">
                                                  <input type="file" name="document_file" id="document_file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" class="hidden">
                                                  
-                                                 <div id="dropzone-prompt" class="space-y-4">
-                                                     <div class="w-14 h-14 mx-auto bg-red-50 text-[#800000] rounded-full flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner">
-                                                         <i class="fas fa-cloud-upload-alt text-xl"></i>
+                                                 <div id="dropzone-prompt" class="space-y-3 sm:space-y-4">
+                                                     <div class="w-12 h-12 sm:w-14 sm:h-14 mx-auto bg-red-50 text-[#800000] rounded-full flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner">
+                                                         <i class="fas fa-cloud-upload-alt text-lg sm:text-xl"></i>
                                                      </div>
                                                      <div>
-                                                         <p class="text-sm font-bold text-gray-700">Drag & drop your file here, or <span class="text-[#800000] hover:underline font-extrabold">browse</span></p>
-                                                         <p class="text-[11px] text-gray-400 mt-1">Accepts PDF, DOC, DOCX, XLS, XLSX, JPG, PNG up to 60MB</p>
+                                                         <p class="text-sm font-bold text-gray-700 leading-snug">Tap or drag your file here, or <span class="text-[#800000] hover:underline font-extrabold">browse</span></p>
+                                                         <p class="text-xs text-gray-500 mt-1.5">Accepts PDF, DOC, DOCX, XLS, XLSX, JPG, PNG up to 60MB</p>
                                                      </div>
                                                  </div>
 
                                                  <!-- Selected File Indicator -->
-                                                 <div id="file-staged-container" class="hidden p-4 bg-green-50 border border-green-200 rounded-lg flex items-center justify-between shadow-sm">
-                                                     <div class="flex items-center gap-3 text-green-700 min-w-0">
+                                                 <div id="file-staged-container" class="hidden p-3 sm:p-4 bg-green-50 border border-green-200 rounded-lg flex items-center justify-between gap-2 shadow-sm">
+                                                     <div class="flex items-center gap-3 text-green-700 min-w-0 flex-1">
                                                          <div class="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
                                                              <i class="fas fa-file-alt text-green-600"></i>
                                                          </div>
-                                                         <div class="text-left min-w-0">
-                                                             <p id="staged-file-name" class="text-xs font-bold truncate text-green-800">filename.pdf</p>
-                                                             <p class="text-[10px] text-green-600 font-semibold">File staged successfully</p>
+                                                         <div class="text-left min-w-0 flex-1">
+                                                             <p id="staged-file-name" class="text-xs sm:text-sm font-bold truncate text-green-800">filename.pdf</p>
+                                                             <p class="text-[11px] text-green-600 font-semibold">File staged successfully</p>
                                                          </div>
                                                      </div>
-                                                     <button type="button" id="remove-file-btn" class="text-gray-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition-colors" title="Clear selection">
+                                                     <button type="button" id="remove-file-btn" class="text-gray-400 hover:text-red-600 p-2 rounded-lg hover:bg-red-50 transition-colors flex-shrink-0" title="Clear selection">
                                                          <i class="fas fa-times-circle text-lg"></i>
                                                      </button>
                                                  </div>
                                              </div>
-                                             <div id="fileError" class="mt-3 text-xs text-red-600 font-bold bg-red-50 border border-red-100 p-2.5 rounded-lg hidden flex items-center gap-1.5">
+                                             <div id="fileError" class="mt-3 text-xs text-red-600 font-bold bg-red-50 border border-red-100 p-3 rounded-lg hidden flex items-center gap-2">
                                                  <i class="fas fa-exclamation-circle text-sm flex-shrink-0"></i>
-                                                 <span id="file-error-text">Error message</span>
+                                                 <span id="file-error-text" class="break-words">Error message</span>
                                              </div>
+                                             <!-- Smart Auto-Detection Status / Mismatch Banner -->
+                                             <div id="doc-detect-banner" class="mt-3 hidden rounded-xl border p-3 text-xs leading-relaxed"></div>
                                          </div>
 
                                          <!-- Scan Tab Content -->
                                          <div id="scan-tab" class="tab-content hidden">
-                                             <div class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center bg-gray-50/50 flex flex-col items-center justify-center gap-4">
-                                                 <div class="w-14 h-14 bg-red-50 text-[#800000] rounded-full flex items-center justify-center shadow-inner">
-                                                     <i class="fas fa-camera text-xl"></i>
+                                             <div class="border-2 border-dashed border-gray-300 rounded-xl p-5 sm:p-8 text-center bg-gray-50/50 flex flex-col items-center justify-center gap-3.5 sm:gap-4">
+                                                 <div class="w-12 h-12 sm:w-14 sm:h-14 bg-red-50 text-[#800000] rounded-full flex items-center justify-center shadow-inner">
+                                                     <i class="fas fa-camera text-lg sm:text-xl"></i>
                                                  </div>
                                                  <div>
-                                                     <p class="text-sm font-bold text-gray-700">Scan via Webcam / Document Camera</p>
-                                                     <p class="text-[11px] text-gray-400 mt-1">Capture page-by-page, enhance clarity, rotate, and stage directly as PDF.</p>
+                                                     <p class="text-sm font-bold text-gray-700">Scan via Camera / Document Scanner</p>
+                                                     <p class="text-xs text-gray-500 mt-1">Capture page-by-page, enhance clarity, rotate, and stage directly as PDF.</p>
                                                  </div>
-                                                 <button type="button" onclick="openScannerModal()" class="px-5 py-2.5 bg-[#800000] hover:bg-red-900 text-white rounded-lg text-xs font-bold transition shadow flex items-center gap-1.5">
+                                                 <button type="button" onclick="openScannerModal()" class="w-full sm:w-auto px-5 py-2.5 min-h-[42px] bg-[#800000] hover:bg-red-900 text-white rounded-lg text-sm font-bold transition shadow flex items-center justify-center gap-2">
                                                      <i class="fas fa-power-off"></i> Open Scanner
                                                  </button>
                                              </div>
                                          </div>
 
                                         <!-- Action Button -->
-                                        <div class="mt-8 border-t border-gray-100 pt-6 flex justify-end">
-                                            <button type="submit" class="px-6 py-3 bg-[#800000] hover:bg-red-950 text-white text-sm font-bold rounded-lg shadow-md hover:shadow-lg transition duration-200 flex items-center gap-2 transform active:scale-95">
+                                        <div class="mt-6 sm:mt-8 border-t border-gray-100 pt-5 sm:pt-6 flex justify-end">
+                                            <button type="submit" class="w-full sm:w-auto px-6 py-3 min-h-[44px] bg-[#800000] hover:bg-red-950 text-white text-sm font-bold rounded-lg shadow-md hover:shadow-lg transition duration-200 flex items-center justify-center gap-2 transform active:scale-95">
                                                 <i class="fas fa-paper-plane text-xs"></i> Submit Document
                                             </button>
                                         </div>
@@ -637,8 +645,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
                                 <!-- Right: Previous Version & Feedback -->
                                 <?php if ($previous_version): ?>
-                                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 space-y-6 flex flex-col justify-between">
-                                    <div class="space-y-6">
+                                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6 space-y-5 sm:space-y-6 flex flex-col justify-between">
+                                    <div class="space-y-5 sm:space-y-6">
                                         <div class="border-b border-gray-100 pb-4">
                                             <h3 class="text-base font-bold text-gray-900 flex items-center gap-2">
                                                 <i class="fas fa-history text-gray-500"></i> Previous Submission Details
@@ -650,45 +658,45 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                                              <p class="text-xs font-bold text-red-800 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                                                  <i class="fas fa-exclamation-circle text-red-600 text-sm"></i> QMO Feedback Remarks
                                              </p>
-                                             <p class="text-sm text-red-950 font-bold leading-relaxed italic">
+                                             <p class="text-sm text-red-950 font-bold leading-relaxed italic break-words">
                                                  "<?php echo htmlspecialchars($previous_version['remarks'] ?? 'No feedback remarks provided by reviewer.'); ?>"
                                              </p>
                                              <?php if ($previous_has_edits): ?>
-                                                 <div class="mt-3 pt-3 border-t border-red-200 flex flex-wrap items-center justify-between gap-2">
+                                                 <div class="mt-3 pt-3 border-t border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                                                      <span class="text-xs text-red-900 font-semibold flex items-center gap-1.5">
-                                                         <i class="fas fa-highlighter text-[#800000]"></i> Reviewer attached page annotations on your document.
+                                                         <i class="fas fa-highlighter text-[#800000] flex-shrink-0"></i> Reviewer attached page annotations on your document.
                                                      </span>
-                                                     <button type="button" onclick="openDocumentEditor(<?php echo (int)$previous_version['document_id']; ?>, 'view')" class="px-3 py-1.5 bg-[#800000] hover:bg-red-900 text-white text-xs font-bold rounded-lg shadow-sm transition inline-flex items-center gap-1.5">
-                                                         <i class="fas fa-highlighter text-[10px]"></i> View Annotations
+                                                     <button type="button" onclick="openDocumentEditor(<?php echo (int)$previous_version['document_id']; ?>, 'view')" class="w-full sm:w-auto px-4 py-2 min-h-[38px] bg-[#800000] hover:bg-red-900 text-white text-xs sm:text-sm font-bold rounded-lg shadow-sm transition inline-flex items-center justify-center gap-1.5">
+                                                         <i class="fas fa-highlighter text-xs"></i> View Annotations
                                                      </button>
                                                  </div>
                                              <?php endif; ?>
                                          </div>
 
                                          <!-- Clean Details Table -->
-                                         <div class="space-y-3 bg-gray-50 p-4 rounded-xl border border-gray-150">
+                                         <div class="space-y-2.5 sm:space-y-3 bg-gray-50 p-3.5 sm:p-4 rounded-xl border border-gray-200">
                                              <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Previous Version Metadata</h4>
-                                             <div class="grid grid-cols-3 gap-2 text-xs py-2 border-b border-gray-200">
-                                                 <span class="text-gray-500 font-medium col-span-1">File Name:</span>
-                                                 <span class="text-gray-800 font-bold col-span-2 break-all" title="<?php echo htmlspecialchars($previous_version['file_name']); ?>">
+                                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-2 text-xs py-2 border-b border-gray-200">
+                                                 <span class="text-gray-500 font-semibold sm:col-span-1">File Name:</span>
+                                                 <span class="text-gray-800 font-bold sm:col-span-2 break-all" title="<?php echo htmlspecialchars($previous_version['file_name']); ?>">
                                                      <?php echo htmlspecialchars($previous_version['file_name']); ?>
                                                  </span>
                                              </div>
-                                             <div class="grid grid-cols-3 gap-2 text-xs py-2 border-b border-gray-200">
-                                                 <span class="text-gray-500 font-medium col-span-1">Doc Type:</span>
-                                                 <span class="text-gray-800 font-extrabold col-span-2 text-[#800000] bg-red-50 border border-red-100 px-2 py-0.5 rounded inline-block w-fit">
+                                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-2 text-xs py-2 border-b border-gray-200">
+                                                 <span class="text-gray-500 font-semibold sm:col-span-1">Doc Type:</span>
+                                                 <span class="text-gray-800 font-extrabold sm:col-span-2 text-[#800000] bg-red-50 border border-red-100 px-2 py-0.5 rounded inline-block w-fit max-w-full break-words">
                                                      <?php echo htmlspecialchars(($previous_version['description'] ?? 'Document') . ' (' . $previous_version['doc_code'] . ')'); ?>
                                                  </span>
                                              </div>
-                                             <div class="grid grid-cols-3 gap-2 text-xs py-2 border-b border-gray-200">
-                                                 <span class="text-gray-500 font-medium col-span-1">Version:</span>
-                                                 <span class="text-amber-800 font-extrabold col-span-2 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded inline-block w-fit shadow-inner">
+                                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-2 text-xs py-2 border-b border-gray-200">
+                                                 <span class="text-gray-500 font-semibold sm:col-span-1">Version:</span>
+                                                 <span class="text-amber-800 font-extrabold sm:col-span-2 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded inline-block w-fit shadow-inner">
                                                      Version <?php echo htmlspecialchars($previous_version['version_number'] ?? 1); ?>
                                                  </span>
                                              </div>
-                                             <div class="grid grid-cols-3 gap-2 text-xs py-2">
-                                                 <span class="text-gray-500 font-medium col-span-1">Period:</span>
-                                                 <span class="text-gray-800 font-bold col-span-2">AY <?php echo htmlspecialchars($previous_version['academic_year'] . ' · ' . $previous_version['semester']); ?></span>
+                                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-2 text-xs py-2">
+                                                 <span class="text-gray-500 font-semibold sm:col-span-1">Period:</span>
+                                                 <span class="text-gray-800 font-bold sm:col-span-2">AY <?php echo htmlspecialchars($previous_version['academic_year'] . ' · ' . $previous_version['semester']); ?></span>
                                              </div>
                                          </div>
                                     </div>
@@ -715,7 +723,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     </div>
                 </div>
 
+    <script src="../../assets/js/doc-auto-detect.js?v=1.4"></script>
     <script>
+        window.UA_QMS_DOC_TYPES = <?php echo json_encode($doc_types); ?>;
+        window.PREVIOUS_VERSION = <?php echo json_encode($previous_version); ?>;
+
         function switchTab(event, tabName) {
             event.preventDefault();
             
@@ -745,6 +757,340 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             }
         }
 
+        // Smart Document Type Auto-Detection State & UI
+        var _uaDetectSeq = 0;
+        var _uaLastDetection = null;
+        var _uaDetectRunning = false;
+        var _uaDetectNeedsConfirm = false;
+        var _uaDetectConfirmedOverride = false;
+
+        function escapeDetectHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, function(ch) {
+                return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+            });
+        }
+
+        function clearDocDetectBanner() {
+            _uaDetectSeq++;
+            _uaLastDetection = null;
+            _uaDetectRunning = false;
+            _uaDetectNeedsConfirm = false;
+            _uaDetectConfirmedOverride = false;
+            const banner = document.getElementById('doc-detect-banner');
+            if (banner) {
+                banner.className = 'mt-3 hidden rounded-xl border p-3 text-xs leading-relaxed';
+                banner.innerHTML = '';
+            }
+        }
+
+        function removeStagedFileFromDetect() {
+            const fileInput = document.getElementById('document_file');
+            if (fileInput) fileInput.value = '';
+            handleFileSelection(null);
+        }
+
+        function applyDetectedDocType(docTypeId) {
+            const sel = document.getElementById('doc_type_id');
+            if (!sel || !docTypeId) return;
+            _uaDetectConfirmedOverride = false;
+            _uaDetectNeedsConfirm = false;
+            sel.value = String(docTypeId);
+            if (typeof sel.rebuildCustomOptions === 'function') {
+                sel.rebuildCustomOptions();
+            }
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        function confirmUnverifiedFileOverride() {
+            _uaDetectConfirmedOverride = true;
+            _uaDetectNeedsConfirm = false;
+            const banner = document.getElementById('doc-detect-banner');
+            if (banner) {
+                banner.className = 'mt-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 p-3 text-xs flex items-center justify-between gap-2';
+                banner.innerHTML =
+                    '<div class="flex items-center gap-2 min-w-0">' +
+                        '<i class="fas fa-user-check text-amber-600 flex-shrink-0"></i>' +
+                        '<span><strong>Confirmed manually:</strong> You chose to proceed with this file. You can now click Submit Document.</span>' +
+                    '</div>' +
+                    '<button type="button" onclick="removeStagedFileFromDetect()" class="text-red-700 hover:underline font-bold flex-shrink-0">Remove</button>';
+            }
+        }
+
+        function buildExtractedPreviewHtml(result) {
+            if (!result || !result.contentScanned) return '';
+            const preview = (result.extractedPreview || '').trim();
+            if (preview) {
+                return '<p class="mt-1.5 text-[11px] text-gray-600 bg-white/80 border border-gray-200 rounded-md px-2 py-1 font-mono break-words">' +
+                    '<span class="font-sans font-semibold text-gray-500">Read from file:</span> "' + escapeDetectHtml(preview) + '"</p>';
+            }
+            if (result.ocrFailed) {
+                return '<p class="mt-1.5 text-[11px] text-gray-600 bg-white/80 border border-gray-200 rounded-md px-2 py-1">' +
+                    '<i class="fas fa-wifi mr-1"></i>OCR could not complete (' + escapeDetectHtml(result.ocrError || 'offline or timed out') + ').</p>';
+            }
+            return '<p class="mt-1.5 text-[11px] text-gray-600 bg-white/80 border border-gray-200 rounded-md px-2 py-1 italic">' +
+                '<i class="fas fa-eye-slash mr-1"></i>Scanned result: No readable QMS document header text was detected inside this file.</p>';
+        }
+
+        function renderDocDetectResult(result, allowAutoSelect) {
+            const banner = document.getElementById('doc-detect-banner');
+            if (!banner) return;
+
+            const sel = document.getElementById('doc_type_id');
+            const isRevisionLocked = Boolean(window.PREVIOUS_VERSION && window.PREVIOUS_VERSION.doc_type_id);
+            const currentId = isRevisionLocked
+                ? String(window.PREVIOUS_VERSION.doc_type_id)
+                : (sel ? String(sel.value || '') : '');
+            const currentCode = isRevisionLocked
+                ? String(window.PREVIOUS_VERSION.doc_code || '')
+                : (sel && sel.selectedIndex >= 0 && sel.value ? sel.options[sel.selectedIndex].textContent.split(' - ')[0] : '');
+
+            const previewHtml = buildExtractedPreviewHtml(result);
+
+            // Case 0: Unrecognized / Random Image or Non-QMS File -> ALWAYS show clear warning & require explicit action
+            if (!result || result.status === 'none') {
+                if (_uaDetectConfirmedOverride) {
+                    confirmUnverifiedFileOverride();
+                    return;
+                }
+                _uaDetectNeedsConfirm = true;
+                const scanMethod = result && result.ocrUsed
+                    ? 'OCR scanned the image header'
+                    : (result && result.contentScanned ? 'The system scanned the filename and document content' : 'The system checked the filename');
+                banner.className = 'mt-3 rounded-xl border border-red-300 bg-red-50 text-red-950 p-3.5 text-xs space-y-2.5 shadow-sm';
+                banner.innerHTML =
+                    '<div class="flex items-start gap-2.5">' +
+                        '<i class="fas fa-shield-alt text-red-600 text-sm mt-0.5 flex-shrink-0"></i>' +
+                        '<div class="min-w-0 flex-1">' +
+                            '<p class="font-bold text-red-900">Unrecognized Document — Not Identified as a UA QMS File</p>' +
+                            '<p class="mt-0.5 text-red-800">' + escapeDetectHtml(scanMethod) + ', but no matching UA QMS document type or code was found. Please verify this is not a random image or wrong file.</p>' +
+                            previewHtml +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="flex flex-wrap items-center gap-2 pl-6">' +
+                        '<button type="button" onclick="removeStagedFileFromDetect()" class="px-3.5 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold text-xs shadow-sm transition inline-flex items-center gap-1.5"><i class="fas fa-trash-alt text-[10px]"></i> Remove File</button>' +
+                        '<button type="button" onclick="confirmUnverifiedFileOverride()" class="px-3.5 py-1.5 rounded-lg bg-white border border-red-300 text-red-900 hover:bg-red-100 font-semibold text-xs transition">Confirm &amp; Keep File</button>' +
+                    '</div>';
+                return;
+            }
+
+            // Case 0B: Filename claims a QMS type (e.g. QOP.pdf), but readable content inside DOES NOT match that type!
+            if (result.status === 'filename_unverified' && result.best) {
+                if (_uaDetectConfirmedOverride) {
+                    confirmUnverifiedFileOverride();
+                    return;
+                }
+                _uaDetectNeedsConfirm = true;
+                const claimed = result.best;
+                const claimedLabel = claimed.doc_code + ' - ' + claimed.description;
+                banner.className = 'mt-3 rounded-xl border border-red-300 bg-red-50 text-red-950 p-3.5 text-xs space-y-2.5 shadow-sm';
+                banner.innerHTML =
+                    '<div class="flex items-start gap-2.5">' +
+                        '<i class="fas fa-exclamation-triangle text-red-600 text-sm mt-0.5 flex-shrink-0"></i>' +
+                        '<div class="min-w-0 flex-1">' +
+                            '<p class="font-bold text-red-900">Content Does Not Match Filename (' + escapeDetectHtml(claimed.doc_code) + ')</p>' +
+                            '<p class="mt-0.5 text-red-800">The filename claims <strong>' + escapeDetectHtml(claimedLabel) + '</strong>, but after scanning the document content, no matching <strong>' + escapeDetectHtml(claimed.description) + '</strong> content was found inside. Please make sure this is the right document.</p>' +
+                            previewHtml +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="flex flex-wrap items-center gap-2 pl-6">' +
+                        '<button type="button" onclick="removeStagedFileFromDetect()" class="px-3.5 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold text-xs shadow-sm transition inline-flex items-center gap-1.5"><i class="fas fa-trash-alt text-[10px]"></i> Remove File</button>' +
+                        '<button type="button" onclick="confirmUnverifiedFileOverride()" class="px-3.5 py-1.5 rounded-lg bg-white border border-red-300 text-red-900 hover:bg-red-100 font-semibold text-xs transition">Confirm &amp; Keep File</button>' +
+                    '</div>';
+                return;
+            }
+
+            if (result.status === 'ambiguous' && Array.isArray(result.candidates) && result.candidates.length > 0) {
+                if (isRevisionLocked) {
+                    _uaDetectNeedsConfirm = false;
+                    banner.className = 'mt-3 rounded-xl border border-blue-200 bg-blue-50 text-blue-900 p-3 text-xs';
+                    banner.innerHTML = '<div class="flex items-start gap-2"><i class="fas fa-info-circle text-blue-600 mt-0.5 flex-shrink-0"></i><div class="min-w-0 flex-1"><p class="font-bold">Multiple document keywords detected</p><p class="mt-0.5">Please double-check that this file is the correct revision for <strong>' + escapeDetectHtml(currentCode) + '</strong>.</p>' + previewHtml + '</div></div>';
+                    return;
+                }
+                _uaDetectNeedsConfirm = !currentId;
+                const chips = result.candidates.map(function(c) {
+                    return '<button type="button" onclick="applyDetectedDocType(\'' + escapeDetectHtml(c.doc_type_id) + '\')" class="px-2.5 py-1 rounded-md bg-white border border-blue-300 text-blue-900 font-bold hover:bg-[#800000] hover:text-white hover:border-[#800000] transition text-[11px]">' +
+                        escapeDetectHtml(c.doc_code) + '</button>';
+                }).join(' ');
+                banner.className = 'mt-3 rounded-xl border border-blue-200 bg-blue-50 text-blue-900 p-3 text-xs space-y-2';
+                banner.innerHTML =
+                    '<div class="flex items-start gap-2"><i class="fas fa-question-circle text-blue-600 mt-0.5 flex-shrink-0"></i><div class="min-w-0 flex-1"><span><strong>Multiple possible types found.</strong> Please pick the right Document Type:</span>' + previewHtml + '</div></div>' +
+                    '<div class="flex flex-wrap items-center gap-1.5 pl-5">' + chips + '</div>';
+                return;
+            }
+
+            if (result.status === 'matched' && result.best) {
+                const best = result.best;
+                const label = best.doc_code + ' - ' + best.description;
+
+                let scannedNote = '';
+                if (result.ocrFailed) {
+                    scannedNote = '<p class="mt-1 text-[11px] text-gray-600 italic"><i class="fas fa-wifi mr-1"></i>OCR unavailable (offline or timed out) — detected from filename only.</p>';
+                } else if (result.contentScanned && !result.hasReadableContent) {
+                    scannedNote = '<p class="mt-1 text-[11px] text-gray-600 italic"><i class="fas fa-image mr-1"></i>No readable text found in scanned header — detected from filename only.</p>';
+                }
+
+                // Case A: New submission with no Document Type selected yet -> auto-select cleanly
+                if (!isRevisionLocked && !currentId && allowAutoSelect && sel) {
+                    _uaDetectNeedsConfirm = false;
+                    sel.value = String(best.doc_type_id);
+                    if (typeof sel.rebuildCustomOptions === 'function') {
+                        sel.rebuildCustomOptions();
+                    }
+                    const conflictHtml = result.conflictNote
+                        ? '<p class="mt-1.5 text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-2.5 py-1.5 font-semibold"><i class="fas fa-exclamation-triangle text-amber-600 mr-1"></i>' + escapeDetectHtml(result.conflictNote) + '</p>'
+                        : '';
+                    banner.className = 'mt-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 p-3 text-xs';
+                    banner.innerHTML =
+                        '<div class="flex items-start gap-2">' +
+                            '<i class="fas fa-magic text-emerald-600 mt-0.5 flex-shrink-0"></i>' +
+                            '<div class="min-w-0 flex-1">' +
+                                '<p class="font-bold">Auto-detected: <span class="text-[#800000]">' + escapeDetectHtml(label) + '</span></p>' +
+                                '<p class="text-[11px] text-emerald-800 mt-0.5">Identified from ' + escapeDetectHtml(result.sourceLabel || 'file') + '. You can still change it above if needed.</p>' +
+                                conflictHtml +
+                                scannedNote +
+                                (result.extractedPreview ? previewHtml : '') +
+                            '</div>' +
+                        '</div>';
+                    return;
+                }
+
+                // Case B: Matches currently selected Document Type (or locked Revision Type)
+                if (currentId === String(best.doc_type_id)) {
+                    _uaDetectNeedsConfirm = false;
+                    const conflictHtml = result.conflictNote
+                        ? '<p class="mt-1.5 text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-2.5 py-1.5 font-semibold"><i class="fas fa-exclamation-triangle text-amber-600 mr-1"></i>' + escapeDetectHtml(result.conflictNote) + '</p>'
+                        : '';
+                    banner.className = 'mt-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 p-3 text-xs';
+                    banner.innerHTML =
+                        '<div class="flex items-start gap-2">' +
+                            '<i class="fas fa-check-circle text-emerald-600 mt-0.5 flex-shrink-0"></i>' +
+                            '<div class="min-w-0 flex-1">' +
+                                '<p class="font-bold">Verified match: <span class="text-[#800000]">' + escapeDetectHtml(label) + '</span></p>' +
+                                '<p class="text-[11px] text-emerald-800 mt-0.5">Confirmed from ' + escapeDetectHtml(result.sourceLabel || 'file') + '.</p>' +
+                                conflictHtml +
+                                scannedNote +
+                                (result.extractedPreview ? previewHtml : '') +
+                            '</div>' +
+                        '</div>';
+                    return;
+                }
+
+                // Case C: Mismatch between uploaded file and selected/locked Document Type
+                if (_uaDetectConfirmedOverride) {
+                    confirmUnverifiedFileOverride();
+                    return;
+                }
+                _uaDetectNeedsConfirm = true;
+
+                if (isRevisionLocked) {
+                    banner.className = 'mt-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 p-3.5 text-xs space-y-2.5';
+                    banner.innerHTML =
+                        '<div class="flex items-start gap-2">' +
+                            '<i class="fas fa-exclamation-triangle text-amber-600 mt-0.5 flex-shrink-0"></i>' +
+                            '<div class="min-w-0 flex-1">' +
+                                '<p class="font-bold">Possible file mismatch</p>' +
+                                '<p class="mt-0.5">This revision is for <strong>' + escapeDetectHtml(currentCode) + '</strong>, but the selected file looks like <strong>' + escapeDetectHtml(label) + '</strong> (from ' + escapeDetectHtml(result.sourceLabel || 'file') + ').</p>' +
+                                (result.extractedPreview ? previewHtml : '') +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="flex flex-wrap items-center gap-2 pl-5">' +
+                            '<button type="button" onclick="removeStagedFileFromDetect()" class="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold text-xs shadow-sm transition">Remove File</button>' +
+                            '<button type="button" onclick="confirmUnverifiedFileOverride()" class="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 font-semibold text-xs transition">Confirm &amp; Keep File</button>' +
+                        '</div>';
+                } else {
+                    banner.className = 'mt-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 p-3.5 text-xs space-y-2.5';
+                    banner.innerHTML =
+                        '<div class="flex items-start gap-2">' +
+                            '<i class="fas fa-exclamation-triangle text-amber-600 mt-0.5 flex-shrink-0"></i>' +
+                            '<div class="min-w-0 flex-1">' +
+                                '<p class="font-bold">Document Type mismatch detected</p>' +
+                                '<p class="mt-0.5">This file looks like <strong>' + escapeDetectHtml(label) + '</strong> (from ' + escapeDetectHtml(result.sourceLabel || 'file') + '), but <strong>' + escapeDetectHtml(currentCode || 'another type') + '</strong> is currently selected.</p>' +
+                                (result.extractedPreview ? previewHtml : '') +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="flex flex-wrap items-center gap-2 pl-5">' +
+                            '<button type="button" onclick="applyDetectedDocType(\'' + escapeDetectHtml(best.doc_type_id) + '\')" class="px-3 py-1.5 rounded-lg bg-[#800000] hover:bg-red-900 text-white font-bold text-xs shadow-sm transition">Switch to ' + escapeDetectHtml(best.doc_code) + '</button>' +
+                            '<button type="button" onclick="removeStagedFileFromDetect()" class="px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 font-bold text-xs transition">Remove File</button>' +
+                            '<button type="button" onclick="confirmUnverifiedFileOverride()" class="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 font-semibold text-xs transition">Keep ' + escapeDetectHtml(currentCode || 'Current') + '</button>' +
+                        '</div>';
+                }
+            }
+        }
+
+        function ensureDocDetectorLoaded() {
+            if (window.UaQmsDocDetector) return Promise.resolve(window.UaQmsDocDetector);
+            return new Promise(function(resolve) {
+                var s = document.createElement('script');
+                s.src = '../../assets/js/doc-auto-detect.js?v=1.4';
+                s.onload = function() { resolve(window.UaQmsDocDetector || null); };
+                s.onerror = function() { resolve(null); };
+                document.body.appendChild(s);
+            });
+        }
+
+        async function runDocTypeAutoDetect(file) {
+            if (!file || !Array.isArray(window.UA_QMS_DOC_TYPES)) return;
+            const mySeq = ++_uaDetectSeq;
+            _uaDetectRunning = true;
+            _uaDetectNeedsConfirm = false;
+            _uaDetectConfirmedOverride = false;
+
+            const banner = document.getElementById('doc-detect-banner');
+            const ext = (file.name.split('.').pop() || '').toLowerCase();
+            const updateBannerStatus = function(statusMsg) {
+                if (mySeq !== _uaDetectSeq || !banner) return;
+                banner.className = 'mt-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-700 p-3 text-xs flex items-center gap-2';
+                banner.innerHTML = '<i class="fas fa-spinner fa-spin text-[#800000] flex-shrink-0"></i><span>' + escapeDetectHtml(statusMsg) + '</span>';
+            };
+
+            updateBannerStatus(
+                ['jpg', 'jpeg', 'png'].includes(ext)
+                    ? 'Scanning image header text (OCR)...'
+                    : 'Analyzing document filename & header to identify type...'
+            );
+
+            try {
+                const detector = await ensureDocDetectorLoaded();
+                if (mySeq !== _uaDetectSeq) return;
+                if (!detector) {
+                    _uaDetectRunning = false;
+                    _uaDetectNeedsConfirm = true;
+                    if (banner) {
+                        banner.className = 'mt-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 p-3 text-xs flex items-center justify-between gap-2';
+                        banner.innerHTML = '<span><i class="fas fa-exclamation-triangle text-amber-600 mr-1.5"></i>Document scanner module could not load. Please double-check your file.</span><button type="button" onclick="confirmUnverifiedFileOverride()" class="px-2.5 py-1 bg-white border border-amber-300 rounded font-bold text-xs">Confirm</button>';
+                    }
+                    return;
+                }
+                const result = await detector.detectFile(file, window.UA_QMS_DOC_TYPES, {
+                    onProgress: function(msg) {
+                        updateBannerStatus(msg);
+                    }
+                });
+                if (mySeq !== _uaDetectSeq) return; // Stale async run ignored
+                _uaDetectRunning = false;
+                _uaLastDetection = result;
+                renderDocDetectResult(result, true);
+            } catch (err) {
+                if (mySeq !== _uaDetectSeq) return;
+                _uaDetectRunning = false;
+                _uaDetectNeedsConfirm = true;
+                if (banner) {
+                    banner.className = 'mt-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 p-3 text-xs space-y-2';
+                    banner.innerHTML =
+                        '<div class="flex items-start gap-2"><i class="fas fa-exclamation-triangle text-amber-600 mt-0.5"></i><span>Could not complete automatic document scan (' + escapeDetectHtml(err && err.message ? err.message : 'error') + '). Please verify the file manually.</span></div>' +
+                        '<div class="flex gap-2 pl-5"><button type="button" onclick="removeStagedFileFromDetect()" class="px-3 py-1 rounded bg-red-700 text-white font-bold text-xs">Remove File</button><button type="button" onclick="confirmUnverifiedFileOverride()" class="px-3 py-1 rounded bg-white border border-amber-300 text-amber-900 font-semibold text-xs">Confirm &amp; Keep File</button></div>';
+                }
+            }
+        }
+
+        // Re-evaluate mismatch banner if user manually changes Document Type after staging a file
+        document.getElementById('doc_type_id')?.addEventListener('change', function() {
+            if (_uaLastDetection) {
+                _uaDetectConfirmedOverride = false;
+                renderDocDetectResult(_uaLastDetection, false);
+            }
+        });
+
         // File selection helper
         function handleFileSelection(file) {
             const errorEl = document.getElementById('fileError');
@@ -756,6 +1102,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             if (!file) {
                 stagedContainer.classList.add('hidden');
                 if (dropzonePrompt) dropzonePrompt.classList.remove('hidden');
+                clearDocDetectBanner();
                 return;
             }
             
@@ -771,6 +1118,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 stagedContainer.classList.add('hidden');
                 if (dropzonePrompt) dropzonePrompt.classList.remove('hidden');
                 document.getElementById('document_file').value = '';
+                clearDocDetectBanner();
             } else if (file.size > maxSize) {
                 if (errorEl && errorText) {
                     errorText.textContent = 'File size exceeds 60MB limit.';
@@ -779,11 +1127,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 stagedContainer.classList.add('hidden');
                 if (dropzonePrompt) dropzonePrompt.classList.remove('hidden');
                 document.getElementById('document_file').value = '';
+                clearDocDetectBanner();
             } else {
                 if (errorEl) errorEl.classList.add('hidden');
                 if (stagedFileName) stagedFileName.textContent = file.name;
                 stagedContainer.classList.remove('hidden');
                 if (dropzonePrompt) dropzonePrompt.classList.add('hidden');
+                runDocTypeAutoDetect(file);
             }
         }
 
@@ -964,6 +1314,24 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 if (errorEl && errorText) {
                     errorText.textContent = 'Please select or scan a document file before submitting.';
                     errorEl.classList.remove('hidden');
+                }
+                return false;
+            }
+            if (_uaDetectRunning) {
+                if (errorEl && errorText) {
+                    errorText.textContent = 'Please wait a moment while the document is being scanned and verified.';
+                    errorEl.classList.remove('hidden');
+                }
+                return false;
+            }
+            if (_uaDetectNeedsConfirm && !_uaDetectConfirmedOverride) {
+                if (errorEl && errorText) {
+                    errorText.textContent = 'This file was flagged below. Please remove it, switch the Document Type, or click "Confirm & Keep File" before submitting.';
+                    errorEl.classList.remove('hidden');
+                }
+                const banner = document.getElementById('doc-detect-banner');
+                if (banner) {
+                    banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }
                 return false;
             }
@@ -1362,18 +1730,18 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     </div>
 
     <!-- Modern Scanner Modal Overlay (Moved outside main to cover sidebar) -->
-    <div id="scannerModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-[9999] p-4 md:p-6 backdrop-blur-sm">
-        <div class="bg-white rounded-xl shadow-2xl max-w-4xl w-full h-[90vh] md:h-[85vh] flex flex-col overflow-hidden animate-slide-up">
+    <div id="scannerModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-[9999] p-0 sm:p-4 md:p-6 backdrop-blur-sm">
+        <div class="bg-white rounded-none sm:rounded-xl shadow-2xl max-w-4xl w-full h-[100dvh] sm:h-[90vh] md:h-[85vh] flex flex-col overflow-hidden animate-slide-up">
             <!-- Modal Header -->
-            <div class="px-6 py-4 bg-[#800000] text-white flex items-center justify-between flex-shrink-0">
-                <div class="flex items-center gap-3">
-                    <i class="fas fa-print text-lg"></i>
-                    <div>
-                        <h3 class="font-bold text-sm md:text-base">Multi-Page Document Scanner</h3>
-                        <p class="text-[10px] md:text-xs text-red-200">Scan multiple pages, apply rotation/contrast, and bundle as PDF</p>
+            <div class="px-4 py-3.5 sm:px-6 sm:py-4 bg-[#800000] text-white flex items-center justify-between gap-3 flex-shrink-0">
+                <div class="flex items-center gap-3 min-w-0">
+                    <i class="fas fa-print text-lg flex-shrink-0"></i>
+                    <div class="min-w-0">
+                        <h3 class="font-bold text-sm md:text-base truncate">Multi-Page Document Scanner</h3>
+                        <p class="text-[11px] md:text-xs text-red-200 truncate">Scan pages, adjust clarity, and bundle as PDF</p>
                     </div>
                 </div>
-                <button onclick="closeScannerModal()" class="text-white hover:text-gray-200 focus:outline-none p-1.5 rounded-lg hover:bg-red-900 transition-colors">
+                <button onclick="closeScannerModal()" class="text-white hover:text-gray-200 focus:outline-none p-2 rounded-lg hover:bg-red-900 transition-colors flex-shrink-0">
                     <i class="fas fa-times text-xl"></i>
                 </button>
             </div>

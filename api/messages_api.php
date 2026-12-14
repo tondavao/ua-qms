@@ -39,13 +39,13 @@ switch ($action) {
                         LEFT JOIN offices o ON u.office_id = o.office_id
                         WHERE cp_other.conversation_id = c.conversation_id AND cp_other.user_id != ?
                         LIMIT 1) as last_message_sender_name,
-                       (SELECT COUNT(m2.message_id) FROM messages m2 JOIN conversation_participants cp2 ON m2.conversation_id = cp2.conversation_id WHERE m2.conversation_id = c.conversation_id AND m2.message_id > COALESCE(cp2.last_read_message_id, 0) AND cp2.user_id = ?) as unread_count
+                       (SELECT COUNT(m2.message_id) FROM messages m2 JOIN conversation_participants cp2 ON m2.conversation_id = cp2.conversation_id WHERE m2.conversation_id = c.conversation_id AND m2.message_id > COALESCE(cp2.last_read_message_id, 0) AND cp2.user_id = ? AND m2.sender_id != ?) as unread_count
                 FROM conversations c
                 JOIN conversation_participants cp ON c.conversation_id = cp.conversation_id
                 WHERE cp.user_id = ?
                 ORDER BY c.last_message_at DESC";
         $stmt = $conn->prepare($sql);
-        $stmt->bind_param("iii", $user_id, $user_id, $user_id);
+        $stmt->bind_param("iiii", $user_id, $user_id, $user_id, $user_id);
         $stmt->execute();
         $result = $stmt->get_result();
         $conversations = [];
@@ -187,6 +187,12 @@ switch ($action) {
             $message_id = $conn->insert_id;
             $stmt->close();
 
+            // Mark sender's own message as read so it never counts as unread for the sender
+            $stmt = $conn->prepare("UPDATE conversation_participants SET last_read_message_id = GREATEST(COALESCE(last_read_message_id, 0), ?) WHERE conversation_id = ? AND user_id = ?");
+            $stmt->bind_param("iii", $message_id, $conversation_id, $user_id);
+            $stmt->execute();
+            $stmt->close();
+
             // Update last_message_at for the conversation
             update_last_message_at($conn, $conversation_id);
 
@@ -207,11 +213,27 @@ switch ($action) {
             exit;
         }
 
-        $stmt = $conn->prepare("UPDATE conversation_participants SET last_read_message_id = ? WHERE conversation_id = ? AND user_id = ?");
+        $stmt = $conn->prepare("UPDATE conversation_participants SET last_read_message_id = GREATEST(COALESCE(last_read_message_id, 0), ?) WHERE conversation_id = ? AND user_id = ?");
         $stmt->bind_param("iii", $last_message_id, $conversation_id, $user_id);
         $stmt->execute();
         $stmt->close();
         echo json_encode(["success" => true]);
+        break;
+
+    case 'mark_all_read':
+        $sql = "UPDATE conversation_participants cp
+                JOIN (
+                    SELECT conversation_id, MAX(message_id) AS max_message_id
+                    FROM messages
+                    GROUP BY conversation_id
+                ) latest ON latest.conversation_id = cp.conversation_id
+                SET cp.last_read_message_id = GREATEST(COALESCE(cp.last_read_message_id, 0), latest.max_message_id)
+                WHERE cp.user_id = ?";
+        $stmt = $conn->prepare($sql);
+        $stmt->bind_param("i", $user_id);
+        $stmt->execute();
+        $stmt->close();
+        echo json_encode(["success" => true, "unread_count" => 0]);
         break;
 
     case 'get_recipients':
@@ -242,9 +264,9 @@ switch ($action) {
         $sql = "SELECT COUNT(m.message_id) as unread_count
                 FROM messages m
                 JOIN conversation_participants cp ON m.conversation_id = cp.conversation_id
-                WHERE cp.user_id = ? AND m.message_id > COALESCE(cp.last_read_message_id, 0)";
+                WHERE cp.user_id = ? AND m.sender_id != ? AND m.message_id > COALESCE(cp.last_read_message_id, 0)";
         $stmt = $conn->prepare($sql);
-        $stmt->bind_param("i", $user_id);
+        $stmt->bind_param("ii", $user_id, $user_id);
         $stmt->execute();
         $result = $stmt->get_result()->fetch_assoc();
         echo json_encode(["success" => true, "unread_count" => (int)$result['unread_count']]);
@@ -297,6 +319,13 @@ switch ($action) {
                 // Insert message
                 $stmt = $conn->prepare("INSERT INTO messages (conversation_id, sender_id, message_text, status) VALUES (?, ?, ?, 'sent')");
                 $stmt->bind_param("iis", $conv_id, $user_id, $message_text);
+                $stmt->execute();
+                $bulk_msg_id = $conn->insert_id;
+                $stmt->close();
+
+                // Mark sender's own bulk message as read so Admin does not see own sent messages as unread
+                $stmt = $conn->prepare("UPDATE conversation_participants SET last_read_message_id = GREATEST(COALESCE(last_read_message_id, 0), ?) WHERE conversation_id = ? AND user_id = ?");
+                $stmt->bind_param("iii", $bulk_msg_id, $conv_id, $user_id);
                 $stmt->execute();
                 $stmt->close();
 

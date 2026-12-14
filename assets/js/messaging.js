@@ -58,26 +58,31 @@ const Messaging = {
 
         const modalHtml = `
             <div id="messaging-modal" class="fixed inset-0 bg-black bg-opacity-50 z-[9999] hidden flex items-center justify-center p-0 md:p-4 transition-opacity duration-300 opacity-0">
-                <div id="messaging-container" class="bg-white rounded-none md:rounded-xl shadow-2xl w-full max-w-4xl h-full md:h-[620px] flex flex-col overflow-hidden transform scale-95 transition-transform duration-300">
+                <div id="messaging-container" class="relative bg-white rounded-none md:rounded-xl shadow-2xl w-full max-w-4xl h-[100dvh] md:h-[620px] flex flex-col overflow-hidden transform scale-95 transition-transform duration-300">
                     <!-- Modal Header -->
-                    <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-[#800000] text-white flex-shrink-0">
-                        <h2 class="text-lg font-bold flex items-center gap-2">
-                            <i class="fas fa-comments"></i> kasUbAy Chat
+                    <div class="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-gray-200 flex justify-between items-center gap-2 bg-[#800000] text-white flex-shrink-0">
+                        <h2 class="text-base sm:text-lg font-bold flex items-center gap-2 min-w-0 truncate">
+                            <i class="fas fa-comments flex-shrink-0"></i> <span class="truncate">kasUbAy Chat</span>
                         </h2>
-                        <button onclick="Messaging.toggleModal()" class="text-white hover:text-gray-200 transition p-1">
-                            <i class="fas fa-times text-xl"></i>
-                        </button>
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <button type="button" id="chat-mark-all-read-btn" onclick="Messaging.markAllAsRead()" class="px-3 py-1.5 bg-white/15 hover:bg-white/25 text-white rounded-lg text-xs font-semibold transition flex items-center gap-1.5 whitespace-nowrap" title="Mark all conversations as read">
+                                <i class="fas fa-check-double text-[11px]"></i> <span>Mark all read</span>
+                            </button>
+                            <button type="button" onclick="Messaging.toggleModal()" class="text-white hover:text-gray-200 transition p-1.5 rounded-lg hover:bg-white/15">
+                                <i class="fas fa-times text-xl"></i>
+                            </button>
+                        </div>
                     </div>
 
                     <div class="flex flex-1 overflow-hidden relative">
                         <!-- Sidebar - Conversations List -->
                         <div id="conversations-sidebar" class="w-full md:w-80 border-r border-gray-200 bg-gray-50 flex flex-col flex-shrink-0">
-                            <div class="p-4 border-b border-gray-200 space-y-2 flex-shrink-0">
-                                <button onclick="Messaging.showCompose()" class="w-full bg-[#800000] hover:bg-red-950 text-white py-2.5 rounded-lg font-bold shadow hover:opacity-90 transition flex items-center justify-center gap-2 text-sm">
+                            <div class="p-3.5 sm:p-4 border-b border-gray-200 space-y-2 flex-shrink-0">
+                                <button type="button" onclick="Messaging.showCompose()" class="w-full bg-[#800000] hover:bg-red-950 text-white py-2.5 px-4 rounded-lg font-bold shadow hover:opacity-90 transition flex items-center justify-center gap-2 text-sm">
                                     <i class="fas fa-plus"></i> New Message
                                 </button>
                                 <div id="bulk-msg-btn-container" class="hidden">
-                                    <button onclick="Messaging.showBulkCompose()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-lg font-bold shadow hover:opacity-90 transition flex items-center justify-center gap-2 text-sm">
+                                    <button type="button" onclick="Messaging.showBulkCompose()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 px-4 rounded-lg font-bold shadow hover:opacity-90 transition flex items-center justify-center gap-2 text-sm">
                                         <i class="fas fa-bullhorn"></i> Bulk Message
                                     </button>
                                 </div>
@@ -94,6 +99,22 @@ const Messaging = {
                                 <i class="fas fa-comments text-6xl mb-4"></i>
                                 <p class="text-sm">Select a conversation or start a new one</p>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- In-Chat Image Viewer Overlay (keeps image viewing strictly inside kasUbAy Chat) -->
+                    <div id="messaging-image-viewer" class="absolute inset-0 z-50 bg-black/90 hidden flex-col" onclick="if (event.target === this) Messaging.closeImageViewer()">
+                        <div class="px-4 py-3 bg-black/70 border-b border-white/10 flex items-center justify-between gap-3 text-white flex-shrink-0">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <i class="fas fa-image text-[#FFD700] flex-shrink-0"></i>
+                                <span id="messaging-image-viewer-title" class="text-xs sm:text-sm font-semibold truncate">Chat Image</span>
+                            </div>
+                            <button type="button" onclick="Messaging.closeImageViewer()" class="px-3 py-1.5 bg-white/15 hover:bg-white/25 text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5 flex-shrink-0">
+                                <i class="fas fa-times"></i> Close
+                            </button>
+                        </div>
+                        <div class="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-6 overflow-auto" onclick="if (event.target === this) Messaging.closeImageViewer()">
+                            <img id="messaging-image-viewer-img" src="" alt="Chat attachment" class="max-w-full max-h-full object-contain rounded-lg shadow-2xl select-none" />
                         </div>
                     </div>
                 </div>
@@ -185,9 +206,30 @@ const Messaging = {
                 setTimeout(() => {
                     modal.classList.add('hidden');
                 }, 300);
+                this.closeImageViewer();
                 this.currentConversationId = null;
             }
         }
+    },
+
+    openImageViewer: function(src, title = 'Chat Image') {
+        const viewer = document.getElementById('messaging-image-viewer');
+        const img = document.getElementById('messaging-image-viewer-img');
+        const titleEl = document.getElementById('messaging-image-viewer-title');
+        if (!viewer || !img) return;
+        img.src = src;
+        if (titleEl) titleEl.textContent = title || 'Chat Image';
+        viewer.classList.remove('hidden');
+        viewer.classList.add('flex');
+    },
+
+    closeImageViewer: function() {
+        const viewer = document.getElementById('messaging-image-viewer');
+        const img = document.getElementById('messaging-image-viewer-img');
+        if (!viewer) return;
+        viewer.classList.add('hidden');
+        viewer.classList.remove('flex');
+        if (img) img.src = '';
     },
 
     bindEvents: function() {
@@ -196,6 +238,14 @@ const Messaging = {
             if (inboxBtn) {
                 e.preventDefault();
                 this.toggleModal();
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const viewer = document.getElementById('messaging-image-viewer');
+                if (viewer && !viewer.classList.contains('hidden')) {
+                    this.closeImageViewer();
+                }
             }
         });
     },
@@ -266,10 +316,12 @@ const Messaging = {
                         let attachmentHtml = '';
                         if (msg.attachment_path) {
                             const isImage = msg.attachment_path.match(/\.(jpeg|jpg|gif|png|webp)$/i) != null;
+                            const fileName = msg.attachment_path.split('/').pop();
                             if (isImage) {
-                                attachmentHtml = `<div class="mt-2 mb-1"><a href="../../${msg.attachment_path}" target="_blank" class="block overflow-hidden rounded-lg hover:opacity-95 transition-opacity"><img src="../../${msg.attachment_path}" class="max-w-full rounded-lg shadow-sm border border-black/10 hover:scale-[1.02] transition-transform duration-200" style="max-height: 200px;" alt="Attachment" /></a></div>`;
+                                const safeSrc = '../../' + String(msg.attachment_path).replace(/'/g, "\\'");
+                                const safeTitle = String(fileName).replace(/'/g, "\\'");
+                                attachmentHtml = `<div class="mt-2 mb-1"><button type="button" onclick="Messaging.openImageViewer('${safeSrc}', '${safeTitle}')" class="block overflow-hidden rounded-lg hover:opacity-95 transition-opacity focus:outline-none focus:ring-2 focus:ring-[#FFD700] cursor-zoom-in" title="View image in chat"><img src="../../${msg.attachment_path}" class="max-w-full rounded-lg shadow-sm border border-black/10 hover:scale-[1.02] transition-transform duration-200" style="max-height: 200px;" alt="Attachment" /></button></div>`;
                             } else {
-                                const fileName = msg.attachment_path.split('/').pop();
                                 attachmentHtml = `<div class="mt-2 mb-1"><a href="../../${msg.attachment_path}" target="_blank" class="flex items-center gap-2 bg-black/10 hover:bg-black/20 text-current p-2 rounded-lg text-xs transition"><i class="fas fa-file-alt"></i> ${fileName}</a></div>`;
                             }
                         }
@@ -444,7 +496,42 @@ const Messaging = {
         fetch(this.apiPath, {
             method: 'POST',
             body: formData
-        }).then(() => this.updateUnreadCount());
+        }).then(() => {
+            this.updateUnreadCount();
+            this.loadConversations();
+        });
+    },
+
+    markAllAsRead: function() {
+        const btn = document.getElementById('chat-mark-all-read-btn');
+        const originalHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin text-[11px]"></i> <span>Marking...</span>';
+        }
+
+        const formData = new FormData();
+        formData.append('action', 'mark_all_read');
+
+        fetch(this.apiPath, {
+            method: 'POST',
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                this.unreadCount = 0;
+                const badge = document.getElementById('message-badge');
+                if (badge) badge.classList.add('hidden');
+                this.loadConversations();
+            }
+        })
+        .finally(() => {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        });
     },
 
     checkAdminPrivileges: function() {

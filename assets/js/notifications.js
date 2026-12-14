@@ -54,20 +54,20 @@ const Notifications = {
         if (document.getElementById('notification-dropdown')) return;
 
         const dropdownHtml = `
-            <div id="notification-dropdown" class="fixed top-16 md:top-20 right-20 w-80 bg-white rounded-xl shadow-2xl z-50 hidden border border-gray-200 overflow-hidden">
-                <div class="px-4 py-3 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
-                    <h3 class="font-bold text-gray-800">Notifications</h3>
-                    <button onclick="Notifications.markAllAsRead()" class="text-xs text-ua-maroon hover:underline">Mark all as read</button>
+            <div id="notification-dropdown" class="fixed top-[4.5rem] md:top-20 left-3 right-3 sm:left-auto sm:right-6 md:right-20 w-auto sm:w-96 bg-white rounded-xl shadow-2xl z-[9990] hidden border border-gray-200 overflow-hidden">
+                <div class="px-4 py-3 border-b border-gray-100 bg-gray-50 flex justify-between items-center gap-2">
+                    <h3 class="font-bold text-gray-800 text-sm sm:text-base">Notifications</h3>
+                    <button type="button" onclick="Notifications.markAllAsRead()" class="text-xs sm:text-sm font-semibold text-ua-maroon hover:underline whitespace-nowrap py-1 px-2 rounded-md hover:bg-red-50 transition">Mark all as read</button>
                 </div>
-                <div id="notification-list" class="max-h-96 overflow-y-auto">
+                <div id="notification-list" class="max-h-[65dvh] sm:max-h-96 overflow-y-auto overscroll-contain">
                     <!-- Notifications will be injected here -->
-                    <div class="p-4 text-center text-gray-400">
+                    <div class="p-6 text-center text-gray-400">
                         <i class="fas fa-bell-slash text-2xl mb-2 block"></i>
                         <p class="text-sm">No notifications</p>
                     </div>
                 </div>
-                <div class="p-2 border-t border-gray-100 text-center">
-                    <button onclick="Notifications.navigateToActivityPage()" class="text-xs text-gray-500 hover:text-ua-maroon transition">View all activity</button>
+                <div class="p-2.5 border-t border-gray-100 text-center bg-gray-50/50">
+                    <button type="button" onclick="Notifications.navigateToActivityPage()" class="w-full py-2 text-xs sm:text-sm font-semibold text-gray-600 hover:text-ua-maroon hover:bg-gray-100 rounded-lg transition">View all activity</button>
                 </div>
             </div>
         `;
@@ -145,15 +145,15 @@ const Notifications = {
                         const targetUrl = notif.target_url || '';
                         
                         html += `
-                            <div id="notif-item-${notif.user_notification_id}" class="p-4 border-b border-gray-50 hover:bg-gray-50 transition cursor-pointer bg-red-50" onclick="Notifications.handleNotificationClick(${notif.user_notification_id}, '${this.escapeQuotes(targetUrl)}')">
-                                <div class="flex gap-3">
-                                    <div class="flex-shrink-0 w-8 h-8 rounded-full bg-white flex items-center justify-center text-ua-maroon shadow-sm">
-                                        <i class="${iconClass}"></i>
+                            <div id="notif-item-${notif.user_notification_id}" class="p-3.5 sm:p-4 border-b border-gray-100 hover:bg-gray-50 active:bg-gray-100 transition cursor-pointer bg-red-50/70" onclick="Notifications.handleNotificationClick(${notif.user_notification_id}, '${this.escapeQuotes(targetUrl)}')">
+                                <div class="flex gap-3 items-start">
+                                    <div class="flex-shrink-0 w-9 h-9 rounded-full bg-white flex items-center justify-center text-ua-maroon shadow-sm border border-red-100">
+                                        <i class="${iconClass} text-sm"></i>
                                     </div>
                                     <div class="flex-1 min-w-0">
-                                        <p class="text-sm font-bold text-gray-900 truncate">${notif.title}</p>
-                                        <p class="text-xs text-gray-600 line-clamp-2">${notif.message}</p>
-                                        <p class="text-[10px] text-gray-400 mt-1">${this.formatTime(notif.notification_time)}</p>
+                                        <p class="text-sm font-bold text-gray-900 break-words leading-snug">${notif.title}</p>
+                                        <p class="text-xs text-gray-600 mt-1 break-words leading-relaxed line-clamp-3">${notif.message}</p>
+                                        <p class="text-[11px] text-gray-400 mt-1.5 font-medium">${this.formatTime(notif.notification_time)}</p>
                                     </div>
                                 </div>
                             </div>
@@ -297,37 +297,37 @@ const Notifications = {
         if (document.getElementById('notification-activity-modal')) return;
 
         const modalHtml = `
-            <div id="notification-activity-modal" class="fixed inset-0 bg-black bg-opacity-65 hidden items-center justify-center z-50 p-4 md:p-6 backdrop-blur-sm">
+            <div id="notification-activity-modal" class="fixed inset-0 bg-black bg-opacity-65 hidden items-center justify-center z-[9995] p-2 sm:p-4 md:p-6 backdrop-blur-sm">
                 <style>
                     @keyframes slideUp {
                         from { transform: translateY(30px); opacity: 0; }
                         to { transform: translateY(0); opacity: 1; }
                     }
                 </style>
-                <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full h-[75vh] flex flex-col overflow-hidden" style="animation: slideUp 0.3s ease-out;">
+                <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full h-[90dvh] sm:h-[80vh] flex flex-col overflow-hidden" style="animation: slideUp 0.3s ease-out;">
                     <!-- Header -->
-                    <div class="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between flex-shrink-0">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center text-[#800000] text-lg">
+                    <div class="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between gap-3 flex-shrink-0">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-red-50 flex items-center justify-center text-[#800000] text-base sm:text-lg flex-shrink-0">
                                 <i class="fas fa-history"></i>
                             </div>
-                            <div>
-                                <h3 class="font-bold text-gray-900 text-base">System Activity Log</h3>
-                                <p class="text-xs text-gray-500">View historical notifications and system actions</p>
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-gray-900 text-sm sm:text-base truncate">System Activity Log</h3>
+                                <p class="text-xs text-gray-500 truncate">Historical notifications and system actions</p>
                             </div>
                         </div>
-                        <button onclick="Notifications.closeActivityModal()" class="text-gray-400 hover:text-gray-600 focus:outline-none p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-                            <i class="fas fa-times text-xl"></i>
+                        <button type="button" onclick="Notifications.closeActivityModal()" class="text-gray-500 hover:text-gray-700 focus:outline-none p-2 rounded-lg hover:bg-gray-200 transition-colors flex-shrink-0">
+                            <i class="fas fa-times text-lg sm:text-xl"></i>
                         </button>
                     </div>
                     <!-- Filter Bar -->
-                    <div class="px-6 py-3 bg-white border-b border-gray-100 flex flex-col sm:flex-row gap-3 items-center justify-between flex-shrink-0">
-                        <div class="relative w-full sm:w-64">
+                    <div class="px-4 py-3 sm:px-6 bg-white border-b border-gray-100 flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between flex-shrink-0">
+                        <div class="relative w-full sm:flex-1">
                             <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
-                            <input type="text" id="activity-search" oninput="Notifications.filterActivity()" placeholder="Search activities..." class="w-full pl-9 pr-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-[#800000] focus:border-transparent">
+                            <input type="text" id="activity-search" oninput="Notifications.filterActivity()" placeholder="Search activities..." class="w-full pl-9 pr-3 py-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-[#800000] focus:border-transparent">
                         </div>
-                        <div class="flex gap-2 w-full sm:w-auto justify-end">
-                            <select id="activity-type-filter" onchange="Notifications.filterActivity()" class="px-3 py-1.5 border border-gray-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-[#800000] focus:border-transparent bg-white">
+                        <div class="w-full sm:w-44 flex-shrink-0">
+                            <select id="activity-type-filter" onchange="Notifications.filterActivity()" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-[#800000] focus:border-transparent bg-white">
                                 <option value="">All Types</option>
                                 <option value="System">System</option>
                                 <option value="Deadline">Deadline</option>
@@ -336,7 +336,7 @@ const Notifications = {
                         </div>
                     </div>
                     <!-- Body (Scrollable List) -->
-                    <div id="activity-modal-list" class="flex-1 overflow-y-auto p-6 space-y-3 bg-gray-50/50">
+                    <div id="activity-modal-list" class="flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-6 space-y-3 bg-gray-50/50">
                         <div class="text-center text-gray-400 py-10"><i class="fas fa-spinner fa-spin text-xl text-ua-maroon mb-2"></i><p class="text-xs">Loading activities...</p></div>
                     </div>
                 </div>
@@ -421,22 +421,20 @@ const Notifications = {
             const unreadBgClass = isUnread ? 'bg-red-50/40 border-l-4 border-l-[#800000]' : 'bg-white';
             
             html += `
-                <div class="p-4 ${unreadBgClass} border border-gray-200 hover:border-gray-300 rounded-xl transition cursor-pointer shadow-sm relative group flex items-start gap-4" onclick="Notifications.handleNotificationClick(${notif.user_notification_id}, '${this.escapeQuotes(targetUrl)}')">
-                    <div class="flex-shrink-0 w-9 h-9 rounded-lg bg-gray-50 border border-gray-150 flex items-center justify-center text-[#800000] shadow-sm">
+                <div class="p-3.5 sm:p-4 ${unreadBgClass} border border-gray-200 hover:border-gray-300 rounded-xl transition cursor-pointer shadow-sm relative group flex items-start gap-3 sm:gap-4" onclick="Notifications.handleNotificationClick(${notif.user_notification_id}, '${this.escapeQuotes(targetUrl)}')">
+                    <div class="flex-shrink-0 w-9 h-9 rounded-lg bg-gray-50 border border-gray-200 flex items-center justify-center text-[#800000] shadow-sm">
                         <i class="${iconClass} text-sm"></i>
                     </div>
                     <div class="flex-1 min-w-0">
-                        <div class="flex items-center justify-between gap-2">
-                            <p class="text-sm font-bold text-gray-900 truncate flex items-center gap-1.5">
-                                ${notif.title}
-                                ${isUnread ? '<span class="w-2 h-2 rounded-full bg-[#800000] inline-block animate-ping"></span>' : ''}
+                        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                            <p class="text-sm font-bold text-gray-900 break-words flex items-center gap-1.5">
+                                <span>${notif.title}</span>
+                                ${isUnread ? '<span class="w-2 h-2 rounded-full bg-[#800000] inline-block flex-shrink-0"></span>' : ''}
                             </p>
-                            <span class="text-[10px] text-gray-400 font-semibold flex-shrink-0">${this.formatTime(notif.notification_time)}</span>
+                            <span class="text-[11px] text-gray-400 font-semibold flex-shrink-0">${this.formatTime(notif.notification_time)}</span>
                         </div>
-                        <p class="text-xs text-gray-600 mt-1 leading-relaxed">${notif.message}</p>
-                    </div>
-                    <div class="absolute right-3 bottom-3 opacity-0 group-hover:opacity-100 transition-opacity text-[#800000] text-xs font-bold flex items-center gap-0.5">
-                        View <i class="fas fa-chevron-right text-[10px]"></i>
+                        <p class="text-xs text-gray-600 mt-1 break-words leading-relaxed">${notif.message}</p>
+                        ${targetUrl ? '<div class="mt-2 text-[#800000] text-xs font-bold flex items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">View <i class="fas fa-chevron-right text-[10px]"></i></div>' : ''}
                     </div>
                 </div>
             `;
